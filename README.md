@@ -10,7 +10,11 @@ The Sensel API allows users to communicate with Sensel devices.
 
 ## Apple Silicon Support
 
-There are currently no libraries compiled for Apple Silicon. 
+Sensel never shipped prebuilt Apple Silicon libraries, but the core library
+builds natively for arm64 (or as a universal x86_64 + arm64 binary) from
+source with CMake — see the sensel-lib section below. Reading the raw force
+image additionally requires LibSenselDecompress, which Sensel only published
+as an x86_64 binary.
 
 ## Getting Started
 
@@ -66,7 +70,21 @@ The sensel-lib directory contains the source for the core Sensel library. LibSen
 
 ### Build without Forces (Standalone)
 
-The sensel-lib directory builds without forces by default. This can be done in Visual Studio for Windows, xCode for Mac and the Makefile for Linux. 
+The sensel-lib directory builds without forces by default. The canonical
+build uses CMake on all platforms:
+
+```sh
+cmake -S . -B build -DBUILD_SHARED_LIBS=ON
+cmake --build build
+```
+
+On macOS this produces `libSensel.dylib` (add
+`-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.12`
+for a universal binary supporting both Apple Silicon and legacy Intel Macs),
+on Linux `libsensel.so` and on Windows `LibSensel.dll`. `cmake --install
+build` installs the library and headers into the same locations as the
+original installers. The legacy Visual Studio, Xcode and Makefile build
+files are still present but superseded by the CMake build.
 
 If you want to test this new library then you can either install the library into the appropriate install directory for each operating system or build the tests to reference a library in the same directory as the test. 
 

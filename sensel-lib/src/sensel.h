@@ -25,23 +25,22 @@
 #ifndef __SENSEL_H__
 #define __SENSEL_H__
 
-#ifdef WIN32
+#if defined(_WIN32)
   #include <windows.h>
 #else
   #define WINAPI
 #endif
 
-#ifdef SENSEL_EXPORTS
-  #define SENSEL_API __declspec(dllexport)
-#else
-  #define SENSEL_API __declspec(dllimport)
-#endif
-
-#ifndef WIN32
-  #ifdef SENSEL_API
-    #undef SENSEL_API
-    #define SENSEL_API __attribute__ ((visibility ("default")))
+#if defined(_WIN32)
+  #if defined(SENSEL_STATIC_DEFINE)
+    #define SENSEL_API
+  #elif defined(SENSEL_EXPORTS)
+    #define SENSEL_API __declspec(dllexport)
+  #else
+    #define SENSEL_API __declspec(dllimport)
   #endif
+#else
+  #define SENSEL_API __attribute__ ((visibility ("default")))
 #endif
 
 #define SENSEL_MAX_DEVICES             16    // Maximum number of devices supported by the API

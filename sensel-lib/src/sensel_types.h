@@ -29,7 +29,7 @@
 // to maintain maximum compatibility with external code
 // Code should be using stdint.h
 
-#ifdef WIN32
+#if defined(_WIN32)
   #ifndef __cplusplus
     #define false (0)
     #define true  (1)

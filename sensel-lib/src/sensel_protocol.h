@@ -27,7 +27,7 @@
 
 #include "sensel_types.h"
 
-#ifdef WIN32
+#if defined(_WIN32)
   #define PACK( __Declaration__, __Name__ ) __pragma( pack(push, 1) )     \
   __Declaration__ __Name__ __pragma( pack(pop) )
 #else

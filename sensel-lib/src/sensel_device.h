@@ -48,7 +48,7 @@ extern "C" {
 
 	typedef struct
 	{
-		#if WIN32
+		#if defined(_WIN32)
       void*  serial_handle;
 		#else
       int    serial_fd;
