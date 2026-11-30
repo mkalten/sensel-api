@@ -23,7 +23,8 @@
 ##########################################################################
 
 import sys
-sys.path.append('../../sensel-lib-wrappers/sensel-lib-python')
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sensel-lib-wrappers', 'sensel-lib-python'))
 import sensel
 import binascii
 import threading
@@ -32,7 +33,7 @@ enter_pressed = False;
 
 def waitForEnter():
     global enter_pressed
-    raw_input("Press Enter to exit...")
+    input("Press Enter to exit...")
     enter_pressed = True
     return
 
@@ -60,7 +61,7 @@ def printFrame(frame, info):
     total_force = 0.0
     for n in range(info.num_rows*info.num_cols):
         total_force += frame.force_array[n]
-    print "Total Force: "+str(total_force)
+    print("Total Force: "+str(total_force))
 
 def closeSensel(frame):
     error = sensel.freeFrameData(handle, frame)

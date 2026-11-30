@@ -23,7 +23,8 @@
 ##########################################################################
 
 import sys
-sys.path.append('../../sensel-lib-wrappers/sensel-lib-python')
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sensel-lib-wrappers', 'sensel-lib-python'))
 import sensel
 import binascii
 import threading
@@ -32,7 +33,7 @@ enter_pressed = False;
 
 def waitForEnter():
     global enter_pressed
-    raw_input("Press Enter to exit...")
+    input("Press Enter to exit...")
     enter_pressed = True
     return
 
@@ -58,10 +59,10 @@ def scanFrames(frame, info):
 
 def printFrame(frame, info):
     if frame.n_contacts > 0:
-        print "\nNum Contacts: ", frame.n_contacts
+        print("\nNum Contacts: ", frame.n_contacts)
         for n in range(frame.n_contacts):
             c = frame.contacts[n]
-            print "Contact ID: ", c.id
+            print("Contact ID: ", c.id)
             if c.state == sensel.CONTACT_START:
                 sensel.setLEDBrightness(handle, c.id, 100)
             elif c.state == sensel.CONTACT_END:
@@ -73,7 +74,6 @@ def closeSensel(frame):
     error = sensel.close(handle)
 
 if __name__ == "__main__":
-    global enter_pressed
     handle = openSensel()
     if handle != None:
         (error, info) = sensel.getSensorInfo(handle)

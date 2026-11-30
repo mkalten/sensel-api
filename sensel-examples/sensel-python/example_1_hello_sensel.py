@@ -23,7 +23,8 @@
 ##########################################################################
 
 import sys
-sys.path.append('../../sensel-lib-wrappers/sensel-lib-python')
+import os
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sensel-lib-wrappers', 'sensel-lib-python'))
 import sensel
 import binascii
 
@@ -36,11 +37,11 @@ if __name__ == "__main__":
     if handle != None:
         (error, info) = sensel.getSensorInfo(handle)
 
-        print "\nSensel Device: "+str(bytearray(device_list.devices[0].serial_num))
-        print "Width: "+str(info.width)+"mm"
-        print "Height: "+str(info.height)+"mm"
-        print "Cols: "+str(info.num_cols)
-        print "Rows: "+str(info.num_rows)
+        print("\nSensel Device: "+str(bytearray(device_list.devices[0].serial_num)))
+        print("Width: "+str(info.width)+"mm")
+        print("Height: "+str(info.height)+"mm")
+        print("Cols: "+str(info.num_cols))
+        print("Rows: "+str(info.num_rows))
         error = sensel.close(handle)
-        raw_input("Press Enter to exit...")
+        input("Press Enter to exit...")
     
