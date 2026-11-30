@@ -81,6 +81,7 @@
 #define SENSEL_REG_UNIT_SHIFT_ANGLE                         0xA3
 #define SENSEL_REG_UNIT_SHIFT_TIME                          0xA4
 #define SENSEL_REG_DEVICE_OPEN                              0xD0
+#define SENSEL_REG_SERIAL_BLOCK_ENABLED                     0xD4
 #define SENSEL_REG_SOFT_RESET                               0xE0
 #define SENSEL_REG_ERROR_CODE                               0xEC
 
@@ -130,6 +131,7 @@
 #define SENSEL_REG_SIZE_UNIT_SHIFT_AREA                     1
 #define SENSEL_REG_SIZE_UNIT_SHIFT_ANGLE                    1
 #define SENSEL_REG_SIZE_UNIT_SHIFT_TIME                     1
+#define SENSEL_REG_SIZE_SERIAL_BLOCK_ENABLED                1
 #define SENSEL_REG_SIZE_DEVICE_OPEN                         1
 #define SENSEL_REG_SIZE_SOFT_RESET                          1
 #define SENSEL_REG_SIZE_ERROR_CODE                          1

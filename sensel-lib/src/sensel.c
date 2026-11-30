@@ -28,11 +28,49 @@
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 #include "sensel.h"
 #include "sensel_device.h"
 #include "sensel_serial.h"
 #include "sensel_register_map.h"
 #include "sensel_register.h"
+// Rolling frame counter bookkeeping. The device tags every frame with an
+// unsigned byte counter that increments modulo 256. Since there is no valid
+// "zero" precedent for the first frame of a scan session, tracking must be
+// initialized lazily from the first frame actually received; initializing
+// against a fixed value produces false lost-frame reports.
+static void senselFrameCounterReset(unsigned char *previous, unsigned char *initialized)
+{
+  *previous = 0;
+  *initialized = 0;
+}
+
+// Returns the number of frames lost since the previously seen frame, or 0
+// for the first frame after a reset.
+static unsigned int senselFrameCounterAdvance(unsigned char *previous,
+                                              unsigned char *initialized,
+                                              unsigned char current)
+{
+  int elapsed_frames;
+
+  if (!*initialized)
+  {
+    *previous = current;
+    *initialized = 1;
+    return 0;
+  }
+
+  elapsed_frames = (int)current - (int)*previous;
+  if (elapsed_frames <= 0)
+    elapsed_frames += 256;
+
+  *previous = current;
+  return (unsigned int)(elapsed_frames - 1);
+}
 
 #ifdef SENSEL_PRESSURE
 #include "sensel_decompress.h"
@@ -48,7 +86,16 @@
 #define FRAME_BUFFER_INITIAL_CAPACITY 256
 #define DEFAULT_FRAME_CONTENT_CONTROL (FRAME_CONTENT_PRESSURE_MASK | FRAME_CONTENT_LABELS_MASK | FRAME_CONTENT_CONTACTS_MASK)
 
-#define CHECK_FREE(x) if((x)) free((x))
+#define CHECK_FREE(x) do { if((x)) { free((x)); (x) = NULL; } } while(0)
+
+static void senselSleepMilliseconds(unsigned int ms)
+{
+#if defined(_WIN32)
+  Sleep(ms);
+#else
+  usleep(ms * 1000);
+#endif
+}
 
 extern sensel_protocol_cmd_t read_cmd;
 extern sensel_protocol_cmd_t write_cmd;
@@ -135,6 +182,9 @@ SenselStatus WINAPI senselGetFirmwareInfo(SENSEL_HANDLE handle, SenselFirmwareIn
 SENSEL_API
 SenselStatus WINAPI senselGetSensorInfo(SENSEL_HANDLE handle, SenselSensorInfo *info)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   *info = device->sensor_info;
@@ -181,6 +231,9 @@ SenselStatus WINAPI senselAllocateFrameData(SENSEL_HANDLE handle, SenselFrameDat
 SENSEL_API
 SenselStatus WINAPI senselFreeFrameData(SENSEL_HANDLE handle, SenselFrameData *data)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   if (!data)
     return SENSEL_ERROR;
 
@@ -274,24 +327,54 @@ static SenselStatus _senselGetSensorHeightUM(SENSEL_HANDLE handle, unsigned int 
 SENSEL_API
 SenselStatus WINAPI senselGetPowerButtonPressed(SENSEL_HANDLE handle, unsigned char *pressed)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_POWER_BUTTON_PRESSED, 1, pressed);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetBatteryStatus(SENSEL_HANDLE handle, unsigned char *status)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_BATTERY_STATUS, 1, status);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetBatteryPercentage(SENSEL_HANDLE handle, unsigned char *percentage)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_BATTERY_PERCENTAGE, 1, percentage);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetNumAvailableLEDs(SENSEL_HANDLE handle, unsigned char *num_leds)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_LED_COUNT, 1, num_leds);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetMaxLEDBrightness(SENSEL_HANDLE handle, unsigned short *max_brightness)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_LED_BRIGHTNESS_MAX, 2, (unsigned char*)max_brightness);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetLEDBrightness(SENSEL_HANDLE handle, unsigned char led_id, unsigned short brightness)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice*)handle;
 
   if (!device->led_array)
@@ -331,6 +414,9 @@ SenselStatus _senselGetAllLEDBrightness(SENSEL_HANDLE handle)
 SENSEL_API
 SenselStatus WINAPI senselGetLEDBrightness(SENSEL_HANDLE handle, unsigned char led_id, unsigned short *brightness)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice*)handle;
 
   if (!device->led_array)
@@ -379,6 +465,9 @@ static SenselStatus _senselDecompressionTriggerDetailChange(SENSEL_HANDLE handle
 SENSEL_API
 SenselStatus WINAPI senselSetScanDetail(SENSEL_HANDLE handle, SenselScanDetail detail)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselStatus status;
 
   if (detail >= SCAN_DETAIL_UNKNOWN)
@@ -399,6 +488,9 @@ SenselStatus WINAPI senselSetScanDetail(SENSEL_HANDLE handle, SenselScanDetail d
 SENSEL_API
 SenselStatus WINAPI senselGetScanDetail(SENSEL_HANDLE handle, SenselScanDetail *detail)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselStatus  status = SENSEL_OK;
   unsigned char tmpdetail;
 
@@ -721,6 +813,9 @@ static unsigned char _senselReadFrames(SenselDevice *device)
 SENSEL_API
 SenselStatus WINAPI senselReadSensor(SENSEL_HANDLE handle)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   if(device->scan_mode == SCAN_MODE_SYNC)
@@ -747,6 +842,9 @@ SenselStatus WINAPI senselReadSensor(SENSEL_HANDLE handle)
 SENSEL_API
 SenselStatus WINAPI senselGetNumAvailableFrames(SENSEL_HANDLE handle, unsigned int *num_frames)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   *num_frames = device->num_buffered_frames;
@@ -799,14 +897,11 @@ static unsigned char _senselParseFrame(SENSEL_HANDLE handle, SenselFrameData *da
   frame_data_size -= 6;
 
   // Fill in frame_info
-  int elapsed_frames = 0;
-  elapsed_frames = (int)rolling_frame_counter - (int)device->prev_rolling_frame_counter;
-  if(elapsed_frames <= 0) elapsed_frames += 256;
-
   data->content_bit_mask = content_bit_mask;
-  data->lost_frame_count = (unsigned int)(elapsed_frames - 1);
-
-  device->prev_rolling_frame_counter = rolling_frame_counter;
+  data->lost_frame_count = senselFrameCounterAdvance(
+      &device->prev_rolling_frame_counter,
+      &device->frame_counter_initialized,
+      rolling_frame_counter);
 
 	//////////////////////////////////////
 	// Extract the contacts if available
@@ -887,6 +982,9 @@ static unsigned char _senselParseFrame(SENSEL_HANDLE handle, SenselFrameData *da
 SENSEL_API
 SenselStatus WINAPI senselGetFrame(SENSEL_HANDLE handle, SenselFrameData *data)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice*)handle;
 
   if(device->num_buffered_frames <= 0)
@@ -932,6 +1030,9 @@ SenselStatus WINAPI senselSetBufferControl(SENSEL_HANDLE handle, unsigned char n
 SENSEL_API
 SenselStatus WINAPI senselGetBufferControl(SENSEL_HANDLE handle, unsigned char *num)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   return senselReadReg(device, SENSEL_REG_SCAN_BUFFER_CONTROL, 1, num);
@@ -940,6 +1041,9 @@ SenselStatus WINAPI senselGetBufferControl(SENSEL_HANDLE handle, unsigned char *
 SENSEL_API
 SenselStatus WINAPI senselSetScanMode(SENSEL_HANDLE handle, SenselScanMode mode)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice  *device = (SenselDevice *)handle;
   SenselStatus  status  = SENSEL_OK;
   unsigned char val;
@@ -972,6 +1076,9 @@ SenselStatus WINAPI senselSetScanMode(SENSEL_HANDLE handle, SenselScanMode mode)
 SENSEL_API
 SenselStatus WINAPI senselGetScanMode(SENSEL_HANDLE handle, SenselScanMode *mode)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   *mode = device->scan_mode;
@@ -981,6 +1088,9 @@ SenselStatus WINAPI senselGetScanMode(SENSEL_HANDLE handle, SenselScanMode *mode
 SENSEL_API
 SenselStatus WINAPI senselStartScanning(SENSEL_HANDLE handle)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice  *device = (SenselDevice*)handle;
   SenselStatus  status;
   unsigned char val;
@@ -990,7 +1100,8 @@ SenselStatus WINAPI senselStartScanning(SENSEL_HANDLE handle)
 
   device->num_buffered_frames = 0;
   device->frame_buffer_size = 0;
-  device->prev_rolling_frame_counter = 255;
+  senselFrameCounterReset(&device->prev_rolling_frame_counter,
+                          &device->frame_counter_initialized);
 
   if(device->scan_mode == SCAN_MODE_SYNC)
   {
@@ -1020,6 +1131,9 @@ SenselStatus WINAPI senselStartScanning(SENSEL_HANDLE handle)
 SENSEL_API
 SenselStatus WINAPI senselStopScanning(SENSEL_HANDLE handle)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice  *device = (SenselDevice*)handle;
   unsigned char val     = SCAN_MODE_DISABLE;
 
@@ -1031,12 +1145,18 @@ SenselStatus WINAPI senselStopScanning(SENSEL_HANDLE handle)
 SENSEL_API
 SenselStatus WINAPI senselGetSupportedFrameContent(SENSEL_HANDLE handle, unsigned char *content)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_FRAME_CONTENT_SUPPORTED, 1, content);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetFrameContent(SENSEL_HANDLE handle, unsigned char content)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice*)handle;
 
   // Make sure that all features requested are supported by the device
@@ -1065,60 +1185,90 @@ SenselStatus WINAPI senselSetFrameContent(SENSEL_HANDLE handle, unsigned char co
 SENSEL_API
 SenselStatus WINAPI senselGetFrameContent(SENSEL_HANDLE handle, unsigned char *content)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_FRAME_CONTENT_CONTROL, 1, content);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetMaxFrameRate(SENSEL_HANDLE handle, unsigned short val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselWriteReg(handle, SENSEL_REG_SCAN_FRAME_RATE, 2, (unsigned char*)&val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetMaxFrameRate(SENSEL_HANDLE handle, unsigned short *val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_SCAN_FRAME_RATE, 2, (unsigned char*)val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetContactsEnableBlobMerge(SENSEL_HANDLE handle, unsigned char val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselWriteReg(handle, SENSEL_REG_CONTACTS_ENABLE_BLOB_MERGE, 1, &val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetContactsEnableBlobMerge(SENSEL_HANDLE handle, unsigned char *val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_CONTACTS_ENABLE_BLOB_MERGE, 1, val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetContactsMinForce(SENSEL_HANDLE handle, unsigned short val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselWriteReg(handle, SENSEL_REG_CONTACTS_MIN_FORCE, 2, (unsigned char*)&val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetContactsMinForce(SENSEL_HANDLE handle, unsigned short *val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_CONTACTS_MIN_FORCE, 2, (unsigned char*)val);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetContactsMask(SENSEL_HANDLE handle, unsigned char mask)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselWriteReg(handle, SENSEL_REG_CONTACTS_MASK, 1, &mask);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselGetContactsMask(SENSEL_HANDLE handle, unsigned char *mask)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   return senselReadReg(handle, SENSEL_REG_CONTACTS_MASK, 1, mask);
 }
 
 SENSEL_API
 SenselStatus WINAPI senselSetDynamicBaselineEnabled(SENSEL_HANDLE handle, unsigned char val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselStatus  status;
   SenselDevice  *device = (SenselDevice *)handle;
 
@@ -1144,10 +1294,87 @@ SenselStatus _senselGetDynamicBaselineEnabled(SENSEL_HANDLE handle, unsigned cha
 SENSEL_API
 SenselStatus WINAPI senselGetDynamicBaselineEnabled(SENSEL_HANDLE handle, unsigned char *val)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice *)handle;
 
   *val = device->dynamic_baseline_enabled;
   return SENSEL_OK;
+}
+
+SENSEL_API
+SenselStatus WINAPI senselSetBaselineEnabled(SENSEL_HANDLE handle, unsigned char val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  val = (val ? 1 : 0);
+  return senselWriteReg(handle, SENSEL_REG_BASELINE_ENABLED, SENSEL_REG_SIZE_BASELINE_ENABLED, &val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetBaselineEnabled(SENSEL_HANDLE handle, unsigned char *val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_BASELINE_ENABLED, SENSEL_REG_SIZE_BASELINE_ENABLED, val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselSetBaselineIncreaseRate(SENSEL_HANDLE handle, unsigned short val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselWriteReg(handle, SENSEL_REG_BASELINE_INCREASE_RATE, SENSEL_REG_SIZE_BASELINE_INCREASE_RATE, (unsigned char*)&val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetBaselineIncreaseRate(SENSEL_HANDLE handle, unsigned short *val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_BASELINE_INCREASE_RATE, SENSEL_REG_SIZE_BASELINE_INCREASE_RATE, (unsigned char*)val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselSetBaselineDecreaseRate(SENSEL_HANDLE handle, unsigned short val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselWriteReg(handle, SENSEL_REG_BASELINE_DECREASE_RATE, SENSEL_REG_SIZE_BASELINE_DECREASE_RATE, (unsigned char*)&val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetBaselineDecreaseRate(SENSEL_HANDLE handle, unsigned short *val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_BASELINE_DECREASE_RATE, SENSEL_REG_SIZE_BASELINE_DECREASE_RATE, (unsigned char*)val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselSetSerialBlockEnabled(SENSEL_HANDLE handle, unsigned char val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  val = (val ? 1 : 0);
+  return senselWriteReg(handle, SENSEL_REG_SERIAL_BLOCK_ENABLED, SENSEL_REG_SIZE_SERIAL_BLOCK_ENABLED, &val);
+}
+
+SENSEL_API
+SenselStatus WINAPI senselGetSerialBlockEnabled(SENSEL_HANDLE handle, unsigned char *val)
+{
+  if (!handle)
+    return SENSEL_ERROR;
+
+  return senselReadReg(handle, SENSEL_REG_SERIAL_BLOCK_ENABLED, SENSEL_REG_SIZE_SERIAL_BLOCK_ENABLED, val);
 }
 
 #ifdef SENSEL_PRESSURE
@@ -1174,7 +1401,8 @@ static SenselStatus _senselInitHandle(SENSEL_HANDLE handle)
   device->scan_buffer_control        = 0;
   device->scan_mode                  = SCAN_MODE_SYNC;
   device->num_buffered_frames        = 0;
-  device->prev_rolling_frame_counter = 0;
+  senselFrameCounterReset(&device->prev_rolling_frame_counter,
+                          &device->frame_counter_initialized);
   device->prev_timestamp             = 0;
   device->dynamic_baseline_enabled   = 1;
   device->scanning_active            = false;
@@ -1297,8 +1525,7 @@ SenselStatus WINAPI senselGetDeviceList(SenselDeviceList *list)
   if (!list)
     return SENSEL_ERROR;
 
-  senselSerialScan(list);
-  return SENSEL_OK;
+  return senselSerialScan(list) < 0 ? SENSEL_ERROR : SENSEL_OK;
 }
 
 SENSEL_API
@@ -1314,6 +1541,11 @@ SenselStatus WINAPI senselSoftReset(SENSEL_HANDLE handle)
   status = senselWriteReg(handle, SENSEL_REG_SOFT_RESET, 1, &val);
   if (status != SENSEL_OK)
     return status;
+
+  // The device reinitializes its firmware state in response to a soft reset
+  // and can drop or delay serial bytes while it does. Give it time to come
+  // back before issuing the register reads in _senselInitHandle.
+  senselSleepMilliseconds(100);
 
   /*
    * Any memory allocated in _senselInitHandle must be cleared here to ensure
@@ -1334,7 +1566,13 @@ SENSEL_API
 SenselStatus WINAPI senselOpenDeviceByID(SENSEL_HANDLE *handle, unsigned char idx)
 {
   SenselStatus status  = SENSEL_OK;
-  SenselDevice *device = malloc(sizeof(SenselDevice));
+  SenselDevice *device;
+  unsigned char serial_opened = false;
+
+  if (!handle)
+    return SENSEL_ERROR;
+  *handle = NULL;
+  device = malloc(sizeof(SenselDevice));
 
   if (!device)
     return SENSEL_ERROR;
@@ -1344,6 +1582,7 @@ SenselStatus WINAPI senselOpenDeviceByID(SENSEL_HANDLE *handle, unsigned char id
 
   if (!senselSerialOpenDeviceByID(&device->sensor_serial, idx))
     goto error;
+  serial_opened = true;
 
   status = senselSoftReset(*handle);
   if (status != SENSEL_OK)
@@ -1355,7 +1594,10 @@ SenselStatus WINAPI senselOpenDeviceByID(SENSEL_HANDLE *handle, unsigned char id
   return SENSEL_OK;
 
 error:
+  if(serial_opened)
+    senselSerialClose(&device->sensor_serial);
   free(device);
+  *handle = NULL;
   return SENSEL_ERROR;
 }
 
@@ -1363,7 +1605,15 @@ SENSEL_API
 SenselStatus WINAPI senselOpenDeviceBySerialNum(SENSEL_HANDLE *handle, unsigned char *serial_num)
 {
   SenselStatus status   = SENSEL_OK;
-  SenselDevice *device  = malloc(sizeof(SenselDevice));
+  SenselDevice *device;
+  unsigned char serial_opened = false;
+
+  if (!handle)
+    return SENSEL_ERROR;
+  *handle = NULL;
+  if (!serial_num)
+    return SENSEL_ERROR;
+  device = malloc(sizeof(SenselDevice));
 
   if (!device)
     return SENSEL_ERROR;
@@ -1373,6 +1623,7 @@ SenselStatus WINAPI senselOpenDeviceBySerialNum(SENSEL_HANDLE *handle, unsigned 
 
   if (!senselSerialOpenDeviceBySerialNum(&device->sensor_serial, (char*)serial_num))
     goto error;
+  serial_opened = true;
 
   status = senselSoftReset(*handle);
   if (status != SENSEL_OK)
@@ -1384,7 +1635,10 @@ SenselStatus WINAPI senselOpenDeviceBySerialNum(SENSEL_HANDLE *handle, unsigned 
   return SENSEL_OK;
 
 error:
+  if(serial_opened)
+    senselSerialClose(&device->sensor_serial);
   free(device);
+  *handle = NULL;
   return SENSEL_ERROR;
 }
 
@@ -1392,7 +1646,15 @@ SENSEL_API
 SenselStatus WINAPI senselOpenDeviceByComPort(SENSEL_HANDLE *handle, unsigned char *com_port)
 {
   SenselStatus status   = SENSEL_OK;
-  SenselDevice *device  = malloc(sizeof(SenselDevice));
+  SenselDevice *device;
+  unsigned char serial_opened = false;
+
+  if (!handle)
+    return SENSEL_ERROR;
+  *handle = NULL;
+  if (!com_port)
+    return SENSEL_ERROR;
+  device = malloc(sizeof(SenselDevice));
 
   if (!device)
     return SENSEL_ERROR;
@@ -1402,6 +1664,7 @@ SenselStatus WINAPI senselOpenDeviceByComPort(SENSEL_HANDLE *handle, unsigned ch
 
   if (!senselSerialOpenDeviceByComPort(&device->sensor_serial, (char*)com_port))
     goto error;
+  serial_opened = true;
 
   status = senselSoftReset(*handle);
   if (status != SENSEL_OK)
@@ -1413,7 +1676,10 @@ SenselStatus WINAPI senselOpenDeviceByComPort(SENSEL_HANDLE *handle, unsigned ch
   return SENSEL_OK;
 
 error:
+  if(serial_opened)
+    senselSerialClose(&device->sensor_serial);
   free(device);
+  *handle = NULL;
   return SENSEL_ERROR;
 }
 
@@ -1421,7 +1687,13 @@ SENSEL_API
 SenselStatus WINAPI senselOpen(SENSEL_HANDLE *handle)
 {
   SenselStatus status   = SENSEL_OK;
-  SenselDevice *device  = malloc(sizeof(SenselDevice));
+  SenselDevice *device;
+  unsigned char serial_opened = false;
+
+  if (!handle)
+    return SENSEL_ERROR;
+  *handle = NULL;
+  device = malloc(sizeof(SenselDevice));
 
   if (!device)
     return SENSEL_ERROR;
@@ -1432,6 +1704,7 @@ SenselStatus WINAPI senselOpen(SENSEL_HANDLE *handle)
   // Connect to the sensor
   if(!senselSerialOpen(&device->sensor_serial, NULL))
     goto error;
+  serial_opened = true;
 
   status = senselSoftReset(*handle);
   if (status != SENSEL_OK)
@@ -1443,13 +1716,19 @@ SenselStatus WINAPI senselOpen(SENSEL_HANDLE *handle)
   return SENSEL_OK;
 error:
   printf("Error\n");
+  if(serial_opened)
+    senselSerialClose(&device->sensor_serial);
   free(device);
+  *handle = NULL;
   return SENSEL_ERROR;
 }
 
 SENSEL_API
 SenselStatus WINAPI senselClose(SENSEL_HANDLE handle)
 {
+  if (!handle)
+    return SENSEL_ERROR;
+
   SenselDevice *device = (SenselDevice*)handle;
 
   senselSoftReset(handle);

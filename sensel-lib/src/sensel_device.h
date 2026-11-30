@@ -52,6 +52,13 @@ extern "C" {
       void*  serial_handle;
 		#else
       int    serial_fd;
+      // Receive FIFO. USB serial drivers (macOS CDC-ACM in particular) can
+      // drop bytes when userspace reads single bytes at a time, so the
+      // serial layer always reads large chunks into this buffer and serves
+      // byte requests from it.
+      unsigned char rx_buf[512];
+      int           rx_len;
+      int           rx_pos;
 		#endif
 	} SenselSerialHandle;
 
@@ -81,6 +88,7 @@ extern "C" {
     unsigned char               scanning_active;          // Is scanning enabled / disabled
     int                         num_buffered_frames;      // Number of frames currently buffered
     unsigned char               prev_rolling_frame_counter;
+    unsigned char               frame_counter_initialized;
     unsigned int                prev_timestamp;           // Timestamp of the previous frame
 
     unsigned char               dynamic_baseline_enabled; // Is dynamic baselining enabled

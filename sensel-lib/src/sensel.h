@@ -439,6 +439,27 @@ extern "C" {
   SENSEL_API
   SenselStatus WINAPI senselGetPowerButtonPressed(SENSEL_HANDLE handle, unsigned char *pressed);
 
+
+  /*!
+   * @param      handle  Sensel device handle
+   * @param      status  Pointer to hold the battery status
+   * @return     SENSEL_OK on success or error
+   * @discussion Reads the raw battery status byte. The value meanings are
+   *             not documented by Sensel; 0 has been observed on a fully
+   *             charged USB-connected Morph.
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetBatteryStatus(SENSEL_HANDLE handle, unsigned char *status);
+
+  /*!
+   * @param      handle      Sensel device handle
+   * @param      percentage  Pointer to hold the battery charge percentage
+   * @return     SENSEL_OK on success or error
+   * @discussion Reads the battery charge level in percent (0-100).
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetBatteryPercentage(SENSEL_HANDLE handle, unsigned char *percentage);
+
 	/*
 	 * Advanced API
    * The following calls are advanced and can break functionality if not used properly.
@@ -506,6 +527,90 @@ extern "C" {
    */
   SENSEL_API
   SenselStatus WINAPI senselGetDynamicBaselineEnabled(SENSEL_HANDLE handle, unsigned char *val);
+
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    true: Enabled - false: Disabled
+   * @return     SENSEL_OK on success or error
+   * @discussion Enables or disables the baseline subsystem itself. Distinct
+   *             from dynamic baselining, which only controls whether the
+   *             baseline evolves over time. The exact interaction is
+   *             firmware-internal; see sensel-docs/notes.md for measured
+   *             behavior.
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselSetBaselineEnabled(SENSEL_HANDLE handle, unsigned char val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Pointer to contain current setting
+   * @return     SENSEL_OK on success or error
+   * @discussion Retrieves the current baseline enabled setting
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetBaselineEnabled(SENSEL_HANDLE handle, unsigned char *val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Rate in firmware units (5000 observed as default)
+   * @return     SENSEL_OK on success or error
+   * @discussion Sets the rate at which the baseline adapts upward. Units
+   *             are firmware-internal; see sensel-docs/notes.md.
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselSetBaselineIncreaseRate(SENSEL_HANDLE handle, unsigned short val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Pointer to contain current setting
+   * @return     SENSEL_OK on success or error
+   * @discussion Retrieves the current baseline increase rate
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetBaselineIncreaseRate(SENSEL_HANDLE handle, unsigned short *val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Rate in firmware units (10000 observed as default)
+   * @return     SENSEL_OK on success or error
+   * @discussion Sets the rate at which the baseline adapts downward. Units
+   *             are firmware-internal; see sensel-docs/notes.md.
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselSetBaselineDecreaseRate(SENSEL_HANDLE handle, unsigned short val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Pointer to contain current setting
+   * @return     SENSEL_OK on success or error
+   * @discussion Retrieves the current baseline decrease rate
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetBaselineDecreaseRate(SENSEL_HANDLE handle, unsigned short *val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Non-zero to enable serial-block, zero to disable
+   * @return     SENSEL_OK on success or error
+   * @discussion Controls serial-block mode (register 0xD4): when enabled
+   *             (the factory default), using the serial interface blocks the
+   *             Morph's USB-MIDI/HID personalities. Disabling it permits
+   *             simultaneous serial and MIDI use. The setting persists on
+   *             the device; after changing it, close the device and wait
+   *             about 3 seconds before reopening.
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselSetSerialBlockEnabled(SENSEL_HANDLE handle, unsigned char val);
+
+  /*!
+   * @param      handle Sensel device handle
+   * @param      val    Pointer to enable/disable flag
+   * @return     SENSEL_OK on success or error
+   * @discussion Returns whether serial-block mode is enabled (register 0xD4).
+   */
+  SENSEL_API
+  SenselStatus WINAPI senselGetSerialBlockEnabled(SENSEL_HANDLE handle, unsigned char *val);
 
   /*!
    * @param      handle Sensel device handle
