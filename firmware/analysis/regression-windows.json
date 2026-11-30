@@ -1,0 +1,428 @@
+{
+ "schema_version": "0.1.0",
+ "purpose": "Known-code windows and direct-control-flow relationships used as regression checks for disassembly and recursive-descent tooling. Offsets are image-local file offsets.",
+ "windows": [
+  {
+   "id": "boot_reset_entry",
+   "image": "boot_factory",
+   "start": "0x1a7f4",
+   "end": "0x1a812",
+   "note": "boot reset-handler entry sequence"
+  },
+  {
+   "id": "boot_chain_decision",
+   "image": "boot_factory",
+   "start": "0x12ddc",
+   "end": "0x12e50",
+   "note": "boot validity/chain-boot decision sequence"
+  },
+  {
+   "id": "boot_write_dispatch_and_path",
+   "image": "boot_factory",
+   "start": "0x14002",
+   "end": "0x14014",
+   "note": "boot write dispatch call site"
+  },
+  {
+   "id": "boot_read_dispatch_call",
+   "image": "boot_factory",
+   "start": "0x14138",
+   "end": "0x1414c",
+   "note": "boot read dispatch call site"
+  },
+  {
+   "id": "boot_write_path",
+   "image": "boot_factory",
+   "start": "0x187c4",
+   "end": "0x18822",
+   "note": "protected-region write/AES-decrypt/flash-program path"
+  },
+  {
+   "id": "boot_read_path",
+   "image": "boot_factory",
+   "start": "0x18718",
+   "end": "0x18766",
+   "note": "protected-region read/AES-encrypt path"
+  },
+  {
+   "id": "application_startup_callers",
+   "image": "application",
+   "start": "0x1e90",
+   "end": "0x1ec0",
+   "note": "application startup including validation-writer call"
+  },
+  {
+   "id": "application_validation_writer",
+   "image": "application",
+   "start": "0xd8d0",
+   "end": "0xd90e",
+   "note": "validation copy 2 writer"
+  },
+  {
+   "id": "boot_host_write_tailcall",
+   "image": "boot_factory",
+   "start": "0x14b1c",
+   "end": "0x14b2e",
+   "note": "boot serial dispatcher tail-call into host write handler"
+  },
+  {
+   "id": "application_write_implementation_call",
+   "image": "application",
+   "start": "0x3b90",
+   "end": "0x3ba2",
+   "note": "application host write loop call into logical-window flash writer"
+  },
+  {
+   "id": "application_host_write_dispatch",
+   "image": "application",
+   "start": "0x5132",
+   "end": "0x5148",
+   "note": "application serial dispatcher call into host write handler"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e",
+   "image": "boot_factory",
+   "start": "0x1a62e",
+   "end": "0x1a632",
+   "note": "tbb/tbh branch with recovered 6-entry table at file 0x1a632 (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_2261c",
+   "image": "application",
+   "start": "0x2261c",
+   "end": "0x22620",
+   "note": "tbb/tbh branch with recovered 6-entry table at file 0x22620 (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_65a8",
+   "image": "application",
+   "start": "0x65a8",
+   "end": "0x65ac",
+   "note": "tbb/tbh branch with recovered 4-entry table at file 0x65ac (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_1bcf0",
+   "image": "application",
+   "start": "0x1bcf0",
+   "end": "0x1bcf4",
+   "note": "tbb/tbh branch with recovered 4-entry table at file 0x1bcf4 (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_4fac",
+   "image": "application",
+   "start": "0x4fac",
+   "end": "0x4fb0",
+   "note": "tbb/tbh branch with recovered 4-entry table at file 0x4fb0 (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_ef96",
+   "image": "application",
+   "start": "0xef96",
+   "end": "0xef9a",
+   "note": "tbb/tbh branch with recovered 4-entry table at file 0xef9a (strong confidence)"
+  },
+  {
+   "id": "jump_table_application_285a8",
+   "image": "application",
+   "start": "0x285a8",
+   "end": "0x285ac",
+   "note": "tbb/tbh branch with recovered 4-entry table at file 0x285ac (strong confidence)"
+  }
+ ],
+ "relationships": [
+  {
+   "id": "boot_write_dispatch",
+   "image": "boot_factory",
+   "from": "0x14008",
+   "type": "call",
+   "to": "0x187c4"
+  },
+  {
+   "id": "boot_read_dispatch",
+   "image": "boot_factory",
+   "from": "0x14140",
+   "type": "call",
+   "to": "0x18718"
+  },
+  {
+   "id": "boot_write_inverse_wrapper",
+   "image": "boot_factory",
+   "from": "0x187ec",
+   "type": "call",
+   "to": "0x18770"
+  },
+  {
+   "id": "boot_write_flash_program",
+   "image": "boot_factory",
+   "from": "0x18814",
+   "type": "call",
+   "to": "0x184fc"
+  },
+  {
+   "id": "boot_read_forward_wrapper",
+   "image": "boot_factory",
+   "from": "0x18748",
+   "type": "call",
+   "to": "0x186c4"
+  },
+  {
+   "id": "application_validation_writer_call",
+   "image": "application",
+   "from": "0x1e9a",
+   "type": "call",
+   "to": "0xd8d0"
+  },
+  {
+   "id": "application_validation_flash_unlock",
+   "image": "application",
+   "from": "0xd8ec",
+   "type": "call",
+   "to": "0x24560"
+  },
+  {
+   "id": "application_validation_flash_write",
+   "image": "application",
+   "from": "0xd900",
+   "type": "call",
+   "to": "0x246a4"
+  },
+  {
+   "id": "boot_host_write_tailcall",
+   "image": "boot_factory",
+   "from": "0x14b2a",
+   "type": "branch",
+   "to": "0x13eb4"
+  },
+  {
+   "id": "application_host_write_dispatch",
+   "image": "application",
+   "from": "0x5142",
+   "type": "call",
+   "to": "0x382c"
+  },
+  {
+   "id": "application_write_implementation_call",
+   "image": "application",
+   "from": "0x3b9c",
+   "type": "call",
+   "to": "0xdabc"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case0",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a638"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case1",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a64c"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case2",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a658"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case3",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a660"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case4",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a672"
+  },
+  {
+   "id": "jump_table_boot_factory_1a62e_case5",
+   "image": "boot_factory",
+   "from": "0x1a62e",
+   "type": "jump_table",
+   "to": "0x1a688"
+  },
+  {
+   "id": "jump_table_application_2261c_case0",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x22656"
+  },
+  {
+   "id": "jump_table_application_2261c_case1",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x22664"
+  },
+  {
+   "id": "jump_table_application_2261c_case2",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x2268c"
+  },
+  {
+   "id": "jump_table_application_2261c_case3",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x22696"
+  },
+  {
+   "id": "jump_table_application_2261c_case4",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x226ac"
+  },
+  {
+   "id": "jump_table_application_2261c_case5",
+   "image": "application",
+   "from": "0x2261c",
+   "type": "jump_table",
+   "to": "0x22626"
+  },
+  {
+   "id": "jump_table_application_65a8_case0",
+   "image": "application",
+   "from": "0x65a8",
+   "type": "jump_table",
+   "to": "0x65f4"
+  },
+  {
+   "id": "jump_table_application_65a8_case1",
+   "image": "application",
+   "from": "0x65a8",
+   "type": "jump_table",
+   "to": "0x660c"
+  },
+  {
+   "id": "jump_table_application_65a8_case2",
+   "image": "application",
+   "from": "0x65a8",
+   "type": "jump_table",
+   "to": "0x65b0"
+  },
+  {
+   "id": "jump_table_application_65a8_case3",
+   "image": "application",
+   "from": "0x65a8",
+   "type": "jump_table",
+   "to": "0x65c4"
+  },
+  {
+   "id": "jump_table_application_1bcf0_case0",
+   "image": "application",
+   "from": "0x1bcf0",
+   "type": "jump_table",
+   "to": "0x1bfe0"
+  },
+  {
+   "id": "jump_table_application_1bcf0_case1",
+   "image": "application",
+   "from": "0x1bcf0",
+   "type": "jump_table",
+   "to": "0x1c140"
+  },
+  {
+   "id": "jump_table_application_1bcf0_case2",
+   "image": "application",
+   "from": "0x1bcf0",
+   "type": "jump_table",
+   "to": "0x1c2a0"
+  },
+  {
+   "id": "jump_table_application_1bcf0_case3",
+   "image": "application",
+   "from": "0x1bcf0",
+   "type": "jump_table",
+   "to": "0x1be70"
+  },
+  {
+   "id": "jump_table_application_4fac_case0",
+   "image": "application",
+   "from": "0x4fac",
+   "type": "jump_table",
+   "to": "0x5084"
+  },
+  {
+   "id": "jump_table_application_4fac_case1",
+   "image": "application",
+   "from": "0x4fac",
+   "type": "jump_table",
+   "to": "0x508e"
+  },
+  {
+   "id": "jump_table_application_4fac_case2",
+   "image": "application",
+   "from": "0x4fac",
+   "type": "jump_table",
+   "to": "0x5098"
+  },
+  {
+   "id": "jump_table_application_4fac_case3",
+   "image": "application",
+   "from": "0x4fac",
+   "type": "jump_table",
+   "to": "0x5022"
+  },
+  {
+   "id": "jump_table_application_ef96_case0",
+   "image": "application",
+   "from": "0xef96",
+   "type": "jump_table",
+   "to": "0xefd4"
+  },
+  {
+   "id": "jump_table_application_ef96_case1",
+   "image": "application",
+   "from": "0xef96",
+   "type": "jump_table",
+   "to": "0xefc2"
+  },
+  {
+   "id": "jump_table_application_ef96_case2",
+   "image": "application",
+   "from": "0xef96",
+   "type": "jump_table",
+   "to": "0xefb0"
+  },
+  {
+   "id": "jump_table_application_ef96_case3",
+   "image": "application",
+   "from": "0xef96",
+   "type": "jump_table",
+   "to": "0xef9e"
+  },
+  {
+   "id": "jump_table_application_285a8_case0",
+   "image": "application",
+   "from": "0x285a8",
+   "type": "jump_table",
+   "to": "0x2883a"
+  },
+  {
+   "id": "jump_table_application_285a8_case1",
+   "image": "application",
+   "from": "0x285a8",
+   "type": "jump_table",
+   "to": "0x28774"
+  },
+  {
+   "id": "jump_table_application_285a8_case3",
+   "image": "application",
+   "from": "0x285a8",
+   "type": "jump_table",
+   "to": "0x28604"
+  }
+ ]
+}

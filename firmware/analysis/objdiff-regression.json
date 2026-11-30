@@ -1,0 +1,274 @@
+{
+  "windows": [
+    {
+      "start_offset": "0x0001a7f4",
+      "end_offset": "0x0001a812",
+      "counts": {
+        "mnemonic_mismatch": 1,
+        "capstone_instructions": 12,
+        "objdump_instructions_in_window": 12
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 1,
+      "mismatches": [
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x0801a80e",
+          "capstone": "blo.w",
+          "objdump": "bcc.w"
+        }
+      ],
+      "id": "boot_reset_entry"
+    },
+    {
+      "start_offset": "0x00012ddc",
+      "end_offset": "0x00012e50",
+      "counts": {
+        "capstone_instructions": 51,
+        "objdump_instructions_in_window": 51
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "boot_chain_decision"
+    },
+    {
+      "start_offset": "0x00014002",
+      "end_offset": "0x00014014",
+      "counts": {
+        "capstone_instructions": 7,
+        "objdump_instructions_in_window": 7
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "boot_write_dispatch_and_path"
+    },
+    {
+      "start_offset": "0x00014138",
+      "end_offset": "0x0001414c",
+      "counts": {
+        "capstone_instructions": 8,
+        "objdump_instructions_in_window": 8
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "boot_read_dispatch_call"
+    },
+    {
+      "start_offset": "0x000187c4",
+      "end_offset": "0x00018822",
+      "counts": {
+        "mnemonic_mismatch": 2,
+        "capstone_instructions": 40,
+        "objdump_instructions_in_window": 40
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 2,
+      "mismatches": [
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x080187c8",
+          "capstone": "lsl.w",
+          "objdump": "mov.w"
+        },
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x080187d4",
+          "capstone": "lsr.w",
+          "objdump": "mov.w"
+        }
+      ],
+      "id": "boot_write_path"
+    },
+    {
+      "start_offset": "0x00018718",
+      "end_offset": "0x00018766",
+      "counts": {
+        "capstone_instructions": 34,
+        "objdump_instructions_in_window": 34
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "boot_read_path"
+    },
+    {
+      "start_offset": "0x00001e90",
+      "end_offset": "0x00001ec0",
+      "counts": {
+        "mnemonic_mismatch": 1,
+        "capstone_instructions": 15,
+        "objdump_instructions_in_window": 15
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 1,
+      "mismatches": [
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x0802ce90",
+          "capstone": "push.w",
+          "objdump": "stmdb"
+        }
+      ],
+      "id": "application_startup_callers"
+    },
+    {
+      "start_offset": "0x0000d8d0",
+      "end_offset": "0x0000d90e",
+      "counts": {
+        "mnemonic_mismatch": 2,
+        "capstone_instructions": 20,
+        "objdump_instructions_in_window": 20
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 2,
+      "mismatches": [
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x080388de",
+          "capstone": "adr",
+          "objdump": "add"
+        },
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x08038904",
+          "capstone": "pop.w",
+          "objdump": "ldmia.w"
+        }
+      ],
+      "id": "application_validation_writer"
+    },
+    {
+      "start_offset": "0x00014b1c",
+      "end_offset": "0x00014b2e",
+      "counts": {
+        "mnemonic_mismatch": 1,
+        "capstone_instructions": 6,
+        "objdump_instructions_in_window": 6
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 1,
+      "mismatches": [
+        {
+          "type": "mnemonic_mismatch",
+          "address": "0x08014b26",
+          "capstone": "pop.w",
+          "objdump": "ldmia.w"
+        }
+      ],
+      "id": "boot_host_write_tailcall"
+    },
+    {
+      "start_offset": "0x00003b90",
+      "end_offset": "0x00003ba2",
+      "counts": {
+        "capstone_instructions": 7,
+        "objdump_instructions_in_window": 7
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "application_write_implementation_call"
+    },
+    {
+      "start_offset": "0x00005132",
+      "end_offset": "0x00005148",
+      "counts": {
+        "capstone_instructions": 8,
+        "objdump_instructions_in_window": 8
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "application_host_write_dispatch"
+    },
+    {
+      "start_offset": "0x0001a62e",
+      "end_offset": "0x0001a632",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_boot_factory_1a62e"
+    },
+    {
+      "start_offset": "0x0002261c",
+      "end_offset": "0x00022620",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_2261c"
+    },
+    {
+      "start_offset": "0x000065a8",
+      "end_offset": "0x000065ac",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_65a8"
+    },
+    {
+      "start_offset": "0x0001bcf0",
+      "end_offset": "0x0001bcf4",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_1bcf0"
+    },
+    {
+      "start_offset": "0x00004fac",
+      "end_offset": "0x00004fb0",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_4fac"
+    },
+    {
+      "start_offset": "0x0000ef96",
+      "end_offset": "0x0000ef9a",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_ef96"
+    },
+    {
+      "start_offset": "0x000285a8",
+      "end_offset": "0x000285ac",
+      "counts": {
+        "capstone_instructions": 1,
+        "objdump_instructions_in_window": 1
+      },
+      "hard_mismatch_count": 0,
+      "warning_count": 0,
+      "mismatches": [],
+      "id": "jump_table_application_285a8"
+    }
+  ],
+  "failed": false,
+  "mnemonic_warnings": 7
+}
