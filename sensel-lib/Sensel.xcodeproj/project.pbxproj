@@ -8,9 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		182C65AE1E7E161E00CE22E5 /* sensel_register.c in Sources */ = {isa = PBXBuildFile; fileRef = 182C65A21E7E161E00CE22E5 /* sensel_register.c */; };
-		182C65B11E7E161E00CE22E5 /* sensel_serial_linux.c in Sources */ = {isa = PBXBuildFile; fileRef = 182C65A51E7E161E00CE22E5 /* sensel_serial_linux.c */; };
+		182C65B11E7E161E00CE22E5 /* sensel_serial_mac.c in Sources */ = {isa = PBXBuildFile; fileRef = 182C65A51E7E161E00CE22E5 /* sensel_serial_mac.c */; };
 		182C65B51E7E161E00CE22E5 /* sensel.c in Sources */ = {isa = PBXBuildFile; fileRef = 182C65A91E7E161E00CE22E5 /* sensel.c */; };
 		187C8C8F1E803A5600598F23 /* libSenselDecompress.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */; };
+		AA00000000000000000000C3 /* sensel_decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000C1 /* sensel_decompress.c */; };
+		AA00000000000000000000F2 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000F1 /* IOKit.framework */; };
+		AA00000000000000000000F4 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000F3 /* CoreFoundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,13 +22,17 @@
 		182C65A11E7E161E00CE22E5 /* sensel_register_map.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel_register_map.h; path = src/sensel_register_map.h; sourceTree = "<group>"; };
 		182C65A21E7E161E00CE22E5 /* sensel_register.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sensel_register.c; path = src/sensel_register.c; sourceTree = "<group>"; };
 		182C65A31E7E161E00CE22E5 /* sensel_register.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel_register.h; path = src/sensel_register.h; sourceTree = "<group>"; };
-		182C65A51E7E161E00CE22E5 /* sensel_serial_linux.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sensel_serial_linux.c; path = src/sensel_serial_linux.c; sourceTree = "<group>"; };
+		182C65A51E7E161E00CE22E5 /* sensel_serial_mac.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sensel_serial_mac.c; path = src/sensel_serial_mac.c; sourceTree = "<group>"; };
 		182C65A71E7E161E00CE22E5 /* sensel_serial.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel_serial.h; path = src/sensel_serial.h; sourceTree = "<group>"; };
 		182C65A81E7E161E00CE22E5 /* sensel_types.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel_types.h; path = src/sensel_types.h; sourceTree = "<group>"; };
 		182C65A91E7E161E00CE22E5 /* sensel.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sensel.c; path = src/sensel.c; sourceTree = "<group>"; };
 		182C65AA1E7E161E00CE22E5 /* sensel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel.h; path = src/sensel.h; sourceTree = "<group>"; };
-		187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libSenselDecompress.dylib; path = "../../Library/Developer/Xcode/DerivedData/LibSensel-edphujmbtpuvmyggfsttetxwzeui/Build/Products/Debug/libSenselDecompress.dylib"; sourceTree = "<group>"; };
+		187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libSenselDecompress.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 		18D6D4861E7E155800F358C4 /* libSensel.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libSensel.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA00000000000000000000C1 /* sensel_decompress.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = sensel_decompress.c; path = src/sensel_decompress.c; sourceTree = "<group>"; };
+		AA00000000000000000000C2 /* sensel_decompress.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = sensel_decompress.h; path = src/sensel_decompress.h; sourceTree = "<group>"; };
+		AA00000000000000000000F1 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
+		AA00000000000000000000F3 /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -34,6 +41,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				187C8C8F1E803A5600598F23 /* libSenselDecompress.dylib in Frameworks */,
+				AA00000000000000000000F2 /* IOKit.framework in Frameworks */,
+				AA00000000000000000000F4 /* CoreFoundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000A03 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -43,7 +59,8 @@
 		182C65BF1E7E169A00CE22E5 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */,
+				AA00000000000000000000F1 /* IOKit.framework */,
+				AA00000000000000000000F3 /* CoreFoundation.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -56,11 +73,13 @@
 				182C65A11E7E161E00CE22E5 /* sensel_register_map.h */,
 				182C65A21E7E161E00CE22E5 /* sensel_register.c */,
 				182C65A31E7E161E00CE22E5 /* sensel_register.h */,
-				182C65A51E7E161E00CE22E5 /* sensel_serial_linux.c */,
+				182C65A51E7E161E00CE22E5 /* sensel_serial_mac.c */,
 				182C65A71E7E161E00CE22E5 /* sensel_serial.h */,
 				182C65A81E7E161E00CE22E5 /* sensel_types.h */,
 				182C65A91E7E161E00CE22E5 /* sensel.c */,
 				182C65AA1E7E161E00CE22E5 /* sensel.h */,
+				AA00000000000000000000C1 /* sensel_decompress.c */,
+				AA00000000000000000000C2 /* sensel_decompress.h */,
 				18D6D4871E7E155800F358C4 /* Products */,
 				182C65BF1E7E169A00CE22E5 /* Frameworks */,
 			);
@@ -70,6 +89,7 @@
 			isa = PBXGroup;
 			children = (
 				18D6D4861E7E155800F358C4 /* libSensel.dylib */,
+				187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,13 +107,48 @@
 			buildRules = (
 			);
 			dependencies = (
+				AA0000000000000000000A08 /* PBXTargetDependency */,
 			);
 			name = Sensel;
 			productName = SenselLib;
 			productReference = 18D6D4861E7E155800F358C4 /* libSensel.dylib */;
 			productType = "com.apple.product-type.library.dynamic";
 		};
+		AA0000000000000000000A01 /* SenselDecompress */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000A06 /* Build configuration list for PBXNativeTarget "SenselDecompress" */;
+			buildPhases = (
+				AA0000000000000000000A02 /* Sources */,
+				AA0000000000000000000A03 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SenselDecompress;
+			productName = SenselDecompress;
+			productReference = 187C8C8E1E803A5600598F23 /* libSenselDecompress.dylib */;
+			productType = "com.apple.product-type.library.dynamic";
+		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXTargetDependency section */
+		AA0000000000000000000A08 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000A01 /* SenselDecompress */;
+			targetProxy = AA0000000000000000000A07 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		AA0000000000000000000A07 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 18D6D47E1E7E155700F358C4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000A01;
+			remoteInfo = SenselDecompress;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXProject section */
 		18D6D47E1E7E155700F358C4 /* Project object */ = {
@@ -104,8 +159,6 @@
 				TargetAttributes = {
 					18D6D4851E7E155700F358C4 = {
 						CreatedOnToolsVersion = 8.2.1;
-						DevelopmentTeam = Q3CDE494RG;
-						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -122,6 +175,7 @@
 			projectRoot = "";
 			targets = (
 				18D6D4851E7E155700F358C4 /* Sensel */,
+				AA0000000000000000000A01 /* SenselDecompress */,
 			);
 		};
 /* End PBXProject section */
@@ -133,7 +187,15 @@
 			files = (
 				182C65B51E7E161E00CE22E5 /* sensel.c in Sources */,
 				182C65AE1E7E161E00CE22E5 /* sensel_register.c in Sources */,
-				182C65B11E7E161E00CE22E5 /* sensel_serial_linux.c in Sources */,
+				182C65B11E7E161E00CE22E5 /* sensel_serial_mac.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000A02 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA00000000000000000000C3 /* sensel_decompress.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,12 +292,15 @@
 		18D6D48B1E7E155800F358C4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				DEVELOPMENT_TEAM = Q3CDE494RG;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
 				EXECUTABLE_PREFIX = lib;
-				HEADER_SEARCH_PATHS = /usr/local/include;
-				LIBRARY_SEARCH_PATHS = /usr/local/lib;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"SENSEL_PRESSURE=1",
+					"$(inherited)",
+				);
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				LD_DYLIB_INSTALL_NAME = /usr/local/lib/libSensel.dylib;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -243,12 +308,41 @@
 		18D6D48C1E7E155800F358C4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				DEVELOPMENT_TEAM = Q3CDE494RG;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
 				EXECUTABLE_PREFIX = lib;
-				HEADER_SEARCH_PATHS = /usr/local/include;
-				LIBRARY_SEARCH_PATHS = /usr/local/lib;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"SENSEL_PRESSURE=1",
+					"$(inherited)",
+				);
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				LD_DYLIB_INSTALL_NAME = /usr/local/lib/libSensel.dylib;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		AA0000000000000000000A04 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				EXECUTABLE_PREFIX = lib;
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				LD_DYLIB_INSTALL_NAME = /usr/local/lib/libSenselDecompress.dylib;
+				OTHER_CFLAGS = "-ffp-contract=off";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000A05 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				EXECUTABLE_PREFIX = lib;
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				LD_DYLIB_INSTALL_NAME = /usr/local/lib/libSenselDecompress.dylib;
+				OTHER_CFLAGS = "-ffp-contract=off";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -270,6 +364,15 @@
 			buildConfigurations = (
 				18D6D48B1E7E155800F358C4 /* Debug */,
 				18D6D48C1E7E155800F358C4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000A06 /* Build configuration list for PBXNativeTarget "SenselDecompress" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000A04 /* Debug */,
+				AA0000000000000000000A05 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

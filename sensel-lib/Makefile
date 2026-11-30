@@ -1,3 +1,10 @@
+# DEPRECATED: this legacy Linux-only Makefile is superseded by the CMake
+# build (see CMakeLists.txt in this directory and the repository root), which
+# is the canonical build on all platforms. In particular, this Makefile does
+# not build the force-frame decompressor (libSenselDecompress) itself and its
+# `pressure` target links a system-installed copy instead. It is kept for
+# reference only and may be removed in the future.
+
 NAME = libsensel
 
 SRC = sensel.c \
