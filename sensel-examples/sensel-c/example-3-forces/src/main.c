@@ -109,5 +109,9 @@ int main(int argc, char **argv)
             fprintf(stdout, "Total Force : %f\n", total_force);
 		}
 	}
+	//Stop scanning, free the frame data and close the device
+	senselStopScanning(handle);
+	senselFreeFrameData(handle, frame);
+	senselClose(handle);
 	return 0;
 }
