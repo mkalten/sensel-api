@@ -278,3 +278,22 @@ sysinfo.txt
 
 
 build/
+
+# Xcode build output
+DerivedData/
+
+# Extracted device artifacts - Sensel copyrighted content, never committed
+/overlays/
+/firmware/*
+!/firmware/*.md
+!/firmware/analysis/
+!/firmware/analysis/*
+!/firmware/pseudocode/
+!/firmware/pseudocode/*
+/firmware/analysis/generated/
+
+# Local reverse-engineering working log
+/firmware/analysis/journal.md
+
+# Agent session state (local only)
+AGENTS.md
