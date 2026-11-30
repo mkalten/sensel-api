@@ -22,7 +22,18 @@
 * SOFTWARE.
 ******************************************************************************************/
 
-// serial.c: Windows serial communication
+// sensel_serial_win.c: Windows serial communication
+//
+// Hardened relative to the original upstream backend:
+//   - COM port names are read with the ANSI registry API instead of manual
+//     wide-char picking, and normalized so both "COM5" and "\\.\COM5" work.
+//   - Devices left streaming by a crashed client are recovered by writing
+//     SCAN_ENABLED=0, draining, and retrying the magic probe (same recovery
+//     as the POSIX backends).
+//   - Handle leaks fixed: the serial handle is closed when serial-number
+//     validation fails, and the SetupAPI device list is always destroyed.
+//   - The scan no longer leaks stale entries across repeated scans.
+//   - Writes loop until all bytes are sent.
 
 #include <windows.h>
 #include <stdio.h>
@@ -39,6 +50,28 @@
 unsigned char devices_scanned = false;
 SenselDeviceList devlist;
 
+// Normalize a user-supplied port name into a device path CreateFile accepts:
+// "COM5" -> "\\.\COM5", "\\.\COM5" unchanged, anything else unchanged.
+static void normalizePortName(const char *com_port, char *out, int out_size)
+{
+  if (_strnicmp(com_port, "\\\\.\\", 4) == 0 || strstr(com_port, "\\") != NULL)
+    _snprintf(out, out_size, "%s", com_port);
+  else
+    _snprintf(out, out_size, "%s%s", SENSEL_COM_PORT_PREFIX, com_port);
+  out[out_size - 1] = '\0';
+}
+
+static unsigned char probeMagic(SenselSerialHandle *data)
+{
+  char magic[7];
+
+  magic[6] = '\0';
+
+  if(_senselReadReg(NULL, data, 0x00, SENSEL_MAGIC_LEN, (unsigned char*)magic) != SENSEL_OK)
+    return false;
+  return strcmp(magic, SENSEL_MAGIC) == 0;
+}
+
 static
 unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
 {
@@ -46,12 +79,8 @@ unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
   COMMTIMEOUTS  timeouts;
   BOOL          fSuccess;
   char          full_port_name[100];
-  char          magic[7];
 
-  magic[6] = '\0';
-
-  strcpy(full_port_name, SENSEL_COM_PORT_PREFIX);
-  strcat(full_port_name, com_port);
+  normalizePortName(com_port, full_port_name, sizeof(full_port_name));
 
   data->serial_handle = CreateFileA(full_port_name,
                                     GENERIC_READ | GENERIC_WRITE,
@@ -64,8 +93,6 @@ unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
 
   if (data->serial_handle == INVALID_HANDLE_VALUE)
   {
-    // Handle the error.
-    printf ("CreateFile failed with error %d.\n", GetLastError());
     return false;
   }
 
@@ -74,14 +101,13 @@ unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
   fSuccess = GetCommState(data->serial_handle, &dcb);
   if (!fSuccess)
   {
-    // Handle the error.
     printf ("GetCommState failed with error %d.\n", GetLastError());
     senselSerialClose(data);
     return false;
   }
 
   // Fill in DCB: 115,200 bps, 8 data bits, no parity, and 1 stop bit.
-  dcb.BaudRate  = CBR_115200;    // CBR_9600;  // set the baud rate
+  dcb.BaudRate  = CBR_115200;    // set the baud rate
   dcb.ByteSize  = 8;             // data size, xmit, and rcv
   dcb.Parity    = NOPARITY;      // no parity bit
   dcb.StopBits  = ONESTOPBIT;    // one stop bit
@@ -99,7 +125,6 @@ unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
   fSuccess = SetCommState(data->serial_handle, &dcb);
   if (!fSuccess)
   {
-    // Handle the error.
     printf("SetCommState failed with error %d.\n", GetLastError());
     senselSerialClose(data);
     return false;
@@ -118,48 +143,81 @@ unsigned char senselSerialOpen2(SenselSerialHandle *data, char* com_port)
     printf("SetCommTimeouts failed.");
   }
 
-  printf("Serial port %s successfully connected.\n", com_port);
-
   // Flush out any characters that might be in the serial receive buffer
   senselSerialFlushInput(data);
 
-  // Check for the magic number
-  if(_senselReadReg(NULL, data, 0x00, SENSEL_MAGIC_LEN, (unsigned char*)magic) == SENSEL_OK)
+  if(probeMagic(data))
+    return true;
+
+  // A previous client may have died while scanning, leaving the device
+  // streaming frames that drown out any register response. Ask the device
+  // to stop scanning (the write itself is understood even while streaming),
+  // wait for the frames in flight to arrive, drain them, and retry.
   {
-    printf("Magic: %s\n", magic);
-    if(strcmp(magic, SENSEL_MAGIC) == 0)
+    // Silence-detection recovery (see the macOS backend for the full
+    // rationale): rewrite scan-disable periodically while draining, probe
+    // only after the wire has been quiet for a quiet window, ~2 s budget.
+    unsigned char scan_off = 0;
+    int quiet_ms = 0;
+    int elapsed_ms = 0;
+    int since_write_ms = 1000;
+
+    while(elapsed_ms < 2000)
     {
-      printf("Found sensor!\n");
+      if(since_write_ms >= 100)
+      {
+        _senselWriteReg(NULL, data, SENSEL_REG_SCAN_ENABLED, 1, &scan_off);
+        senselSerialFlushInput(data);
+        since_write_ms = 0;
+      }
+
+      if(senselSerialGetAvailable(data) > 0)
+      {
+        unsigned char drain[256];
+        while(senselSerialReadAvailable(data, drain, sizeof(drain)) > 0)
+          ;
+        quiet_ms = 0;
+      }
+      else
+        quiet_ms += 10;
+
+      if(quiet_ms >= 150)
+        break;
+
+      Sleep(10);
+      elapsed_ms += 10;
+      since_write_ms += 10;
+    }
+
+    senselSerialFlushInput(data);
+    if(probeMagic(data))
       return true;
-    }
-    else
-    {
-      printf("Invalid magic!\n");
-    }
-  }
-  else
-  {
-    printf("Timeout on read!\n");
   }
 
   senselSerialClose(data);
   return false;
 }
 
-static unsigned char ComPortNames(SenselSerialHandle *data)
+// Enumerate the COM port names of all supported Sensel devices into
+// ports (each at most port_len bytes). Returns the number of devices found.
+static int findSenselComPorts(char ports[][32], int max_ports)
 {
   unsigned        index;
   unsigned        devtypeidx;
   HDEVINFO        hDevInfo;
   SP_DEVINFO_DATA DeviceInfoData;
   TCHAR           HardwareID[1024];
+  int             count = 0;
 
   // List all connected USB devices
   hDevInfo = SetupDiGetClassDevs(NULL, TEXT("USB"), NULL, DIGCF_PRESENT | DIGCF_ALLCLASSES);
-  for (index = 0; ; index++) {
+  if (hDevInfo == INVALID_HANDLE_VALUE)
+    return -1;
+
+  for (index = 0; count < max_ports; index++) {
     DeviceInfoData.cbSize = sizeof(DeviceInfoData);
     if (!SetupDiEnumDeviceInfo(hDevInfo, index, &DeviceInfoData)) {
-      return false;     // no match
+      break;     // no more devices
     }
 
     SetupDiGetDeviceRegistryProperty(hDevInfo, &DeviceInfoData, SPDRP_HARDWAREID, NULL, (BYTE*)HardwareID, sizeof(HardwareID), NULL);
@@ -169,131 +227,119 @@ static unsigned char ComPortNames(SenselSerialHandle *data)
       if (_tcsstr(HardwareID, _T(supported_devices[devtypeidx].vidpidstr)))
       {
         HKEY  hKeyDevice = SetupDiOpenDevRegKey(hDevInfo, &DeviceInfoData, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
-        char  acValue[256];
-        DWORD dwSize = sizeof(acValue);
+        char  port_name[32];
+        DWORD dwSize = sizeof(port_name);
+        DWORD dwType = 0;
 
-        printf("Found device: %s\n", supported_devices[devtypeidx].name);
-        RegQueryValueExW(hKeyDevice, L"PortName", NULL, NULL, (LPBYTE)acValue, &dwSize);
-        RegCloseKey(hKeyDevice);
+        if (hKeyDevice == INVALID_HANDLE_VALUE)
+          continue;
 
-        if (dwSize < 255) {
-          char com[128];
-          for (unsigned int i = 0; i < dwSize + 1; i++) {
-            com[i] = acValue[2 * i];
-          }
-          if (senselSerialOpen2(data, com))
-          {
-            return true;
-          }
+        // The ANSI registry API performs the wide-char conversion for us.
+        // The registry value may lack a terminator, so the buffer is zeroed.
+        memset(port_name, 0, sizeof(port_name));
+        if (RegQueryValueExA(hKeyDevice, "PortName", NULL, &dwType, (LPBYTE)port_name, &dwSize) == ERROR_SUCCESS &&
+            dwSize > 1 && dwSize <= sizeof(port_name))
+        {
+          port_name[sizeof(port_name) - 1] = '\0';
+          _snprintf(ports[count], 32, "%s", port_name);
+          ports[count][31] = '\0';
+          count++;
         }
+        RegCloseKey(hKeyDevice);
       }
     }
   }
-  return false;
+
+  SetupDiDestroyDeviceInfoList(hDevInfo);
+  return count;
 }
 
-unsigned char senselSerialScan(SenselDeviceList *list)
+int senselSerialScan(SenselDeviceList *list)
 {
-  unsigned int        index;
-  unsigned int        devtypeidx;
-  HDEVINFO            hDevInfo;
-  SP_DEVINFO_DATA     DeviceInfoData;
-  TCHAR               HardwareID[1024];
+  char                ports[SENSEL_MAX_DEVICES][32];
+  int                 num_ports;
+  int                 i;
   SenselSerialHandle  serial;
-  SenselStatus        status      = SENSEL_OK;
-  unsigned char       found_sensor = 0;
   unsigned char       num_devices = 0;
 
-  memset(list, 0, sizeof(SenselDeviceList));
-  // List all connected USB devices
-  hDevInfo = SetupDiGetClassDevs(NULL, TEXT("USB"), NULL, DIGCF_PRESENT | DIGCF_ALLCLASSES);
-  for (index = 0; ; index++)
+  memset(&devlist, 0, sizeof(devlist));
+
+  num_ports = findSenselComPorts(ports, SENSEL_MAX_DEVICES);
+  if (num_ports < 0)
+    num_ports = 0;
+
+  for (i = 0; i < num_ports && num_devices < SENSEL_MAX_DEVICES; i++)
   {
-    DeviceInfoData.cbSize = sizeof(DeviceInfoData);
-    if (!SetupDiEnumDeviceInfo(hDevInfo, index, &DeviceInfoData)) {
-      devices_scanned = true;
-      memcpy(list, &devlist, sizeof(SenselDeviceList));
-      return num_devices;
-    }
+    SenselDeviceID *devid = &devlist.devices[num_devices];
+    unsigned int   num_chars = 0;
 
-    SetupDiGetDeviceRegistryProperty(hDevInfo, &DeviceInfoData, SPDRP_HARDWAREID, NULL, (BYTE*)HardwareID, sizeof(HardwareID), NULL);
+    serial.serial_handle = INVALID_HANDLE_VALUE;
+    if (!senselSerialOpen2(&serial, ports[i]))
+      continue;
 
-    for (devtypeidx = 0; devtypeidx < NUM_SUPPORTED_DEVS; devtypeidx++)
+    if (_senselReadRegVS(NULL, &serial, SENSEL_REG_DEVICE_SERIAL_NUMBER, sizeof(devid->serial_num) - 1,
+                         devid->serial_num, &num_chars) != SENSEL_OK)
     {
-      if (_tcsstr(HardwareID, _T(supported_devices[devtypeidx].vidpidstr)))
-      {
-        HKEY hKeyDevice = SetupDiOpenDevRegKey(hDevInfo, &DeviceInfoData, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
-
-        char  acValue[256];
-        DWORD dwSize = sizeof(acValue);
-
-        RegQueryValueExW(hKeyDevice, L"PortName", NULL, NULL, (LPBYTE)acValue, &dwSize);
-        RegCloseKey(hKeyDevice);
-
-        if (dwSize < 255)
-        {
-          char com[128];
-          for (unsigned int i = 0; i < dwSize + 1; i++) {
-            com[i] = acValue[2 * i];
-          }
-
-          found_sensor = senselSerialOpen2(&serial, com);
-          if (found_sensor)
-          {
-            SenselDeviceID *devid = &devlist.devices[num_devices];
-            unsigned int num_chars;
-
-            status = _senselReadRegVS(NULL, &serial, SENSEL_REG_DEVICE_SERIAL_NUMBER, sizeof(devid->serial_num),
-                devid->serial_num, &num_chars);
-            if (status != SENSEL_OK)
-              continue;
-
-            // TODO: This is an issue in the firmware code where although the firmware reports a 16 byte long serial, only 13
-            //       of them are actually valid. As a consequence, scan through the string and replace 0xFF with 0.
-            for (unsigned int i = 0; i < num_chars; i++)
-              devid->serial_num[i] = (devid->serial_num[i] == 0xFF) ? 0 : devid->serial_num[i];
-
-            devid->idx = num_devices;
-            devid->serial_num[num_chars] = 0;
-            strncpy((char*)devid->com_port, com, sizeof(devid->com_port));
-            devlist.num_devices = ++num_devices;
-          }
-          senselSerialClose(&serial);
-          if (num_devices == SENSEL_MAX_DEVICES)
-            break;
-        }
-      }
+      senselSerialClose(&serial);
+      continue;
     }
+    senselSerialClose(&serial);
+
+    // TODO: This is an issue in the firmware code where although the firmware reports a 16 byte long serial, only 13
+    //       of them are actually valid. As a consequence, scan through the string and replace 0xFF with 0.
+    if(num_chars >= sizeof(devid->serial_num))
+      num_chars = sizeof(devid->serial_num) - 1;
+    for (unsigned int j = 0; j < num_chars; j++)
+      devid->serial_num[j] = (devid->serial_num[j] == 0xFF) ? 0 : devid->serial_num[j];
+
+    devid->idx = num_devices;
+    devid->serial_num[num_chars] = 0;
+    _snprintf((char*)devid->com_port, sizeof(devid->com_port), "%s", ports[i]);
+    devid->com_port[sizeof(devid->com_port) - 1] = 0;
+    devlist.num_devices = ++num_devices;
   }
 
+  devices_scanned = true;
+  memcpy(list, &devlist, sizeof(SenselDeviceList));
   return num_devices;
 }
 
 unsigned char senselSerialOpen(SenselSerialHandle *data, char* com_port)
 {
+  char ports[SENSEL_MAX_DEVICES][32];
+  int  num_ports, i;
+
   if(com_port != NULL)
   {
     return senselSerialOpen2(data, com_port);
   }
-  return ComPortNames(data);
+
+  num_ports = findSenselComPorts(ports, SENSEL_MAX_DEVICES);
+  if (num_ports < 0)
+    return false;
+
+  for (i = 0; i < num_ports; i++)
+    if (senselSerialOpen2(data, ports[i]))
+      return true;
+  return false;
 }
 
 void senselSerialFlushInput(SenselSerialHandle *data)
 {
   int           bytes_read = 0;
-  int           byte_total = 0;
   unsigned char buf[128];
+  int           iterations = 0;
 
+  // Read while there are bytes available, but bounded: a continuously
+  // streaming device never goes silent, and without a bound this loop
+  // livelocks — wedged-device recovery then never even engages because
+  // the probe's flush never returns. 64 iterations x 128 bytes covers
+  // any realistic in-flight residue (8 KB) while always terminating.
   do
   {
-    //Try reading a byte
     bytes_read = senselSerialReadAvailable(data, buf, 128);
-    if(bytes_read > 0) // We read a byte!
-      byte_total += bytes_read;
   }
-  while(bytes_read > 0);
-
-  printf("Cleared %d bytes from buffer!\n", byte_total);
+  while(bytes_read > 0 && ++iterations < 64);
 }
 
 unsigned char senselSerialOpenDeviceByID(SenselSerialHandle *data, unsigned char idx)
@@ -334,55 +380,38 @@ unsigned char senselSerialOpenDeviceBySerialNum(SenselSerialHandle *data, char *
 
 unsigned char senselSerialOpenDeviceByComPort(SenselSerialHandle *data, char *com_port)
 {
-  int i;
-
-  if (!devices_scanned)
-  {
-    printf("senselSerialOpenByComPort. Need to call senselGetDeviceList first\n");
+  if(!com_port)
     return false;
-  }
-
-  for (i = 0; i < devlist.num_devices; i++)
-  {
-    if (!strcmp((char*)com_port, (char*)devlist.devices[i].com_port))
-      return senselSerialOpen2(data, (char*)devlist.devices[i].com_port);
-  }
-  return false;
+  return senselSerialOpen2(data, com_port);
 }
 
 unsigned char senselSerialWrite(SenselSerialHandle *data, unsigned char* buf, int bufLen)
 {
-  DWORD dwBytesWritten = 0;
+  int written = 0;
 
-  if(!WriteFile(data->serial_handle, buf, bufLen, &dwBytesWritten, NULL))
+  while (written < bufLen)
   {
-    printf("error writing to output buffer");
-    return false;
+    DWORD dwBytesWritten = 0;
+    if(!WriteFile(data->serial_handle, buf + written, bufLen - written, &dwBytesWritten, NULL))
+      return false;
+    if(dwBytesWritten == 0)
+      return false;
+    written += (int)dwBytesWritten;
   }
-
-  if(dwBytesWritten != bufLen)
-  {
-    printf("error only %d out of %d bytes written", dwBytesWritten, bufLen);
-    return false;
-  }
-
-  //printf("Data written to write buffer is %s", buffWrite);
   return true;
 }
 
 // Reads as many bytes as available, up to bufLen, returns number of bytes read or -1 on error
 int senselSerialReadAvailable(SenselSerialHandle *data, unsigned char* buf, int bufLen)
 {
-  //buffRead = 0;
   DWORD dwBytesRead = 0;
 
   if (!ReadFile(data->serial_handle, buf, bufLen, &dwBytesRead, NULL))
   {
-    printf("error reading from input buffer");
     return -1;
   }
 
-  return dwBytesRead;
+  return (int)dwBytesRead;
 }
 
 // Reads a requested number of bytes, returns true on success, false on failure
@@ -420,8 +449,6 @@ int senselSerialGetAvailable(SenselSerialHandle *data)
     printf("SENSEL ERROR: Could not get number of available bytes on serial port.\n");
     return 0;
   }
-
-  //printf("Num Chars: %d\n", comStatStruct.cbInQue);
 
   return comStatStruct.cbInQue;
 }
