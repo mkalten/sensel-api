@@ -109,9 +109,9 @@ namespace Sensel
     [StructLayout(LayoutKind.Sequential)]
     public struct SenselAccelData
     {
-        public UInt32 x;
-        public UInt32 y;
-        public UInt32 z;
+        public Int32 x;
+        public Int32 y;
+        public Int32 z;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -378,6 +378,78 @@ namespace Sensel
 		{
 			byte val = 0;
 			if (SenselLib.senselGetContactsMask(handle, ref val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return val;
+		}
+
+		public byte GetBatteryStatus()
+		{
+			byte val = 0;
+			if (SenselLib.senselGetBatteryStatus(handle, ref val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return val;
+		}
+
+		public byte GetBatteryPercentage()
+		{
+			byte val = 0;
+			if (SenselLib.senselGetBatteryPercentage(handle, ref val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return val;
+		}
+
+		public void SetBaselineEnabled(byte val)
+		{
+			if (SenselLib.senselSetBaselineEnabled(handle, val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+		}
+
+		public byte GetBaselineEnabled()
+		{
+			byte val = 0;
+			if (SenselLib.senselGetBaselineEnabled(handle, ref val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return val;
+		}
+
+		public void SetBaselineIncreaseRate(UInt16 rate)
+		{
+			if (SenselLib.senselSetBaselineIncreaseRate(handle, rate) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+		}
+
+		public UInt16 GetBaselineIncreaseRate()
+		{
+			UInt16 rate = 0;
+			if (SenselLib.senselGetBaselineIncreaseRate(handle, ref rate) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return rate;
+		}
+
+		public void SetBaselineDecreaseRate(UInt16 rate)
+		{
+			if (SenselLib.senselSetBaselineDecreaseRate(handle, rate) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+		}
+
+		public UInt16 GetBaselineDecreaseRate()
+		{
+			UInt16 rate = 0;
+			if (SenselLib.senselGetBaselineDecreaseRate(handle, ref rate) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+			return rate;
+		}
+
+		public void SetSerialBlockEnabled(byte val)
+		{
+			if (SenselLib.senselSetSerialBlockEnabled(handle, val) != SenselStatus.SENSEL_OK)
+				throw SenselException();
+		}
+
+		public byte GetSerialBlockEnabled()
+		{
+			byte val = 0;
+			if (SenselLib.senselGetSerialBlockEnabled(handle, ref val) != SenselStatus.SENSEL_OK)
 				throw SenselException();
 			return val;
 		}
