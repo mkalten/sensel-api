@@ -1,0 +1,1091 @@
+{
+ "schema_version": "0.1.0",
+ "document_date": "2026-11-28",
+ "purpose": "Canonical machine-readable ground truth for Sensel Morph firmware reverse engineering. This file separates observed facts, interface-defined logical windows, and inference; it is intentionally not a claim that every logical window is physically present.",
+ "confidence_vocabulary": "conventions.md#confidence-levels",
+ "device": {
+  "name": "Sensel Morph",
+  "serial": "SM0117241185",
+  "application_version": "0.19.216",
+  "mcu": {
+   "family": "STM32F3",
+   "exact_variant": "STM32F303xE-class (512KB flash, 64KB contiguous SRAM, quad-ADC die; F398xx sibling indistinguishable)",
+   "core": "ARM Cortex-M4F",
+   "architecture": "ARMv7E-M",
+   "instruction_set": "Thumb-2",
+   "endianness": "little",
+   "confidence": "strong",
+   "evidence": [
+    "F1/F3-style FPEC register layout (KEYR+0x04/OPTKEYR+0x08/SR+0x0c/CR+0x10/AR+0x14/OBR+0x1c) proven in flash helper disassembly",
+    "FLASH_CR bit13 OBL_LAUNCH write excludes F1; GPIO at 0x48000000 excludes F1; FPv4-SP instructions require Cortex-M4F",
+    "USB device peripheral register block at 0x40005c00-0x40005c50 (CNTR/ISTR/FNR/DADDR/BTABLE)",
+    "system-memory recovery vector at 0x1fffd804 matches STM32F3 system memory base 0x1fffd800",
+    "STM32L4-compatible peripheral addresses in both images (superseded phase-1 interpretation \u2014 most constants also fit the F3 map)",
+    "hardware floating-point instructions present",
+    "USB descriptor contains UTF-16LE STM32 string"
+   ]
+  }
+ },
+ "address_model": {
+  "rules": [
+   "For a carved image, flash_address = image.flash_base + file_offset.",
+   "For the original full-flash dump, file_offset = flash_address - 0x08000000.",
+   "Thumb code pointers have bit 0 set; the disassembly target is pointer & ~1.",
+   "RAM addresses are runtime addresses only and have no file offsets.",
+   "Logical interface windows are command-visible mappings and must not be assumed to equal physical flash extent."
+  ],
+  "observed_flash_extraction_window": {
+   "base": "0x08000000",
+   "size": "0x80000",
+   "end_exclusive": "0x08080000",
+   "source_sha256": "9c0369866c37b14faecdfcaab112ad5422a7c9583fbc71e3ab5c1043692339ac",
+   "confidence": "confirmed",
+   "note": "This window equals the full physical flash: the MCU is STM32F303xE-class with 512KB flash spanning 0x08000000-0x08080000. Logical window 0xc5 declares 0x15000 but its top 0x5000 (0x08080000-0x08085000) is past physical flash end - nominal bound only; reads return bus garbage, writes are controller no-ops."
+  },
+  "sram": {
+   "base": "0x20000000",
+   "size_inferred": "0x10000",
+   "end_exclusive_inferred": "0x20010000",
+   "confidence": "strong",
+   "evidence": "both primary vector tables use initial SP 0x2000fff8"
+  },
+  "system_memory": {
+   "observed_reference": "0x1fffd804",
+   "meaning": "STM32 ROM bootloader/DFU indirect branch target",
+   "confidence": "confirmed",
+   "option_byte_storage": {
+    "address": "0x1ffff800",
+    "meaning": "STM32F3 option byte storage; byte 0 is RDPRT. Proven: 0xaa=RDP level 0, 0xbb=RDP level 1, written via erase-block + single-halfword program + OBL_LAUNCH (FLASH_CR bit13) reset",
+    "confidence": "strong",
+    "note": "Phase-2 resolved the semantics: boot register 0xc9 value 1 writes 0xbb (RDP level 1), value 0 writes 0xaa (level 0). Reverting level1->level0 mass-erases the entire main flash in hardware. The FPEC auto-complements the byte during programming. See sensel-docs/hardware.md and analysis/boot-update-state-machine.md."
+   }
+  },
+  "bit_band_regions": {
+   "sram_bit_band_alias_base": "0x22000000",
+   "peripheral_bit_band_alias_base": "0x42000000",
+   "note": "No confirmed use established yet; included to prevent misclassifying aliases as peripheral registers."
+  }
+ },
+ "artifacts": [
+  {
+   "id": "boot_factory",
+   "file": "../boot-factory.bin",
+   "sha256": "a614e658db15d6b23f9990dcd55d92c6da32c89cd3edb3e455da5b6443cb76d6",
+   "size": 131072,
+   "size_hex": "0x20000",
+   "flash_base": "0x08000000",
+   "flash_end_inclusive": "0x0801ffff",
+   "source_full_dump_file_range": [
+    "0x00000",
+    "0x20000"
+   ],
+   "role": "boot/factory/fallback image",
+   "primary_vector_table": {
+    "file_offset": "0x0",
+    "flash_address": "0x08000000",
+    "confidence": "confirmed"
+   },
+   "confidence": "confirmed"
+  },
+  {
+   "id": "application",
+   "file": "../application.bin",
+   "sha256": "a06cdb82ae214379828d4e64bfc7e730e9c2770f8162ba9a43b2c813d8c27429",
+   "size": 201376,
+   "size_hex": "0x312a0",
+   "flash_base": "0x0802b000",
+   "flash_end_inclusive": "0x0805c29f",
+   "source_full_dump_file_range": [
+    "0x2b000",
+    "0x5c2a0"
+   ],
+   "role": "main application image",
+   "primary_vector_table": {
+    "file_offset": "0x0",
+    "flash_address": "0x0802b000",
+    "confidence": "confirmed"
+   },
+   "confidence": "confirmed"
+  },
+  {
+   "id": "calibration",
+   "file": "../calibration.bin",
+   "sha256": "b3e282242305bca6919438252ae49ccda55e6835b7b3995eb854ffbd8ce90aba",
+   "size": 4096,
+   "size_hex": "0x1000",
+   "flash_base": "0x08020000",
+   "source_full_dump_file_range": [
+    "0x20000",
+    "0x21000"
+   ],
+   "role": "per-device calibration data carve; only part of the larger c1 window",
+   "confidence": "confirmed"
+  },
+  {
+   "id": "serial_info",
+   "file": "../serial-info.bin",
+   "sha256": "a46aab3c6d4e869d48042fec6a16d749679ce0bb065e0fb20494e24336a7496c",
+   "size": 4096,
+   "size_hex": "0x1000",
+   "flash_base": "0x08028000",
+   "source_full_dump_file_range": [
+    "0x28000",
+    "0x29000"
+   ],
+   "role": "serial-number information carve",
+   "confidence": "confirmed"
+  },
+  {
+   "id": "overlays",
+   "file": "../overlays.bin",
+   "sha256": "9ce8b38d552f30d98fbc58229842583d7b19518d21d6bef8d3748b3726db8d6e",
+   "size": 17408,
+   "size_hex": "0x4400",
+   "flash_base": "0x08070000",
+   "source_full_dump_file_range": [
+    "0x70000",
+    "0x74400"
+   ],
+   "role": "overlay/contact-map flash content carve",
+   "confidence": "confirmed"
+  }
+ ],
+ "logical_interface_windows": [
+  {
+   "register": "0xc0",
+   "name": "flash_header",
+   "base": "0x08029000",
+   "static_size": "0x800",
+   "end_exclusive": "0x08029800",
+   "purpose": "application boot header/state",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc1",
+   "name": "calibration",
+   "base": "0x08020000",
+   "static_size": "0x8000",
+   "end_exclusive": "0x08028000",
+   "purpose": "calibration/factory data area",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc2",
+   "name": "serial_info",
+   "base": "0x08028000",
+   "static_size": "0x1000",
+   "end_exclusive": "0x08029000",
+   "purpose": "serial-info area",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc3",
+   "name": "metadata_a",
+   "base": "0x0802a000",
+   "static_size": "0x800",
+   "end_exclusive": "0x0802a800",
+   "purpose": "small metadata area before application",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc4",
+   "name": "application",
+   "base": "0x0802b000",
+   "static_size": "0x45000",
+   "end_exclusive": "0x08070000",
+   "purpose": "application encrypted command view; plaintext in flash",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc5",
+   "name": "overlays_random_access",
+   "base": "0x08070000",
+   "static_size": "0x15000",
+   "end_exclusive": "0x08085000",
+   "purpose": "overlay/random-access window; logical size exceeds the observed 512 KiB extraction window",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc6",
+   "name": "metadata_b",
+   "base": "0x0802a800",
+   "static_size": "0x800",
+   "end_exclusive": "0x0802b000",
+   "purpose": "small metadata area before application",
+   "confidence": "confirmed"
+  },
+  {
+   "register": "0xc7",
+   "name": "boot_factory",
+   "base": "0x08000000",
+   "static_size": "0x0",
+   "end_exclusive": "0x08000000",
+   "purpose": "boot/factory image window, effectively disabled in the size-checked interface",
+   "confidence": "confirmed"
+  }
+ ],
+ "flash_structures": [
+  {
+   "name": "application_header",
+   "flash_address": "0x08029000",
+   "size": "0x24",
+   "confidence": "confirmed",
+   "validation_extension": {
+    "offset": "0x24",
+    "meaning": "validation copy 2 word 1, immediately after the declared 36-byte header; application startup compares it with zero, boot does not inspect it, production flash normally leaves it erased, and its intended semantics remain unresolved",
+    "confidence": "strong"
+   },
+   "layout": [
+    {
+     "offset": "0x00",
+     "meaning": "state magic; production value 0xcafefeed"
+    },
+    {
+     "offset": "0x04",
+     "meaning": "header length, 36"
+    },
+    {
+     "offset": "0x18",
+     "meaning": "application byte length, 201376 in extraction"
+    },
+    {
+     "offset": "0x1c",
+     "meaning": "validation copy 1"
+    },
+    {
+     "offset": "0x20",
+     "meaning": "validation copy 2 word 0"
+    }
+   ]
+  },
+  {
+   "name": "boot_aes_key_source",
+   "image": "boot_factory",
+   "file_offset": "0x1f42c",
+   "flash_address": "0x0801f42c",
+   "size": "0x20",
+   "sha256_fingerprint_only": "511e49d15a7af5c668978f7d0c99c843f6803b3773c3ed05ad6c90a6f221556c",
+   "confidence": "confirmed",
+   "note": "key bytes intentionally not duplicated here"
+  },
+  {
+   "name": "application_validation_constant_pair",
+   "image": "application",
+   "file_offset": "0xd910",
+   "flash_address": "0x08038910",
+   "size": "0x8",
+   "value_words": [
+    "0xcafefeed",
+    "0x00000000"
+   ],
+   "confidence": "confirmed"
+  },
+  {
+   "name": "application_overlay_mode_names",
+   "image": "application",
+   "flash_address": "0x08058824",
+   "size": "0xac",
+   "confidence": "confirmed",
+   "note": "Packed NUL-terminated mode-name strings referenced by descriptor +0 pointers: INVALID, STANDBY, PROTOCOL, MIDI_PIANO, DUBSPOT, MIDI_DRUMS, PTP, GAMEPAD, ART, QWERTY, DVORAK, AZERTY, 'Trackpad Mouse Overlay', MEDIA, SINGLE_WIDGET, CUSTOM, 'Buchla Overlay'. Immediately followed by factory contact-map record arrays."
+  },
+  {
+   "name": "application_overlay_descriptor_flash",
+   "image": "application",
+   "flash_address": "0x0805b30c",
+   "size": "0x2a8",
+   "confidence": "confirmed",
+   "note": "17 records x 0x28 bytes; .data-copied to RAM 0x2000039c at startup. See ram_landmarks application_overlay_descriptor_table for field layout."
+  },
+  {
+   "name": "application_factory_contact_maps",
+   "image": "application",
+   "flash_address": "0x080588d0",
+   "size": "0x170c",
+   "confidence": "confirmed",
+   "note": "Compiled-in contact-map record arrays (10-byte records: 7 value bytes + 3 LED bytes, same stride as flash preset maps). ART 0x080588d0 x20, QWERTY 0x08058998 x79 (+2B pad), DVORAK 0x08058cb0 x79 (+2B pad), AZERTY 0x08058fc8 x80, BUCHLA 0x080592e8 x315 (record 306 boundary pointer 0x08059edc suggests 306-record flash-equivalent prefix + 9 extra). Extracted to .senselmap by sensel-tools/extract-factory-maps. Modes without embedded maps (MIDI_PIANO, DUBSPOT, MIDI_DRUMS, GAMEPAD, MEDIA, CUSTOM, Trackpad, SINGLE_WIDGET, PTP, PROTOCOL, STANDBY, INVALID) source geometry from flash overlay slots or carry none."
+  }
+ ],
+ "ram_landmarks": [
+  {
+   "address": "0x2000fff8",
+   "name": "initial_sp_and_recovery_flag",
+   "image": "shared",
+   "confidence": "confirmed",
+   "notes": "initial SP in both vector tables; 0xdeadbeef here diverts boot into ROM DFU"
+  },
+  {
+   "address": "0x20000888",
+   "name": "chainboot_reset_pointer_temporary",
+   "image": "boot_factory",
+   "confidence": "confirmed"
+  },
+  {
+   "address": "0x2000018c",
+   "name": "boot_static_aes_key_runtime_copy",
+   "image": "boot_factory",
+   "size": "0x20",
+   "confidence": "confirmed"
+  },
+  {
+   "address": "0x2000c44c",
+   "name": "boot_flash_region_staging_buffer",
+   "image": "boot_factory",
+   "confidence": "confirmed",
+   "notes": "loaded by the boot logical-window write implementation at file 0x187d8/0x187fa and passed to the page programming routine; exact usable extent is not yet established because logical offsets are masked modulo 0x2000 while the page primitive itself is 0x800-byte oriented"
+  },
+  {
+   "address": "0x2000088d",
+   "name": "boot_serial_write_staging_buffer",
+   "image": "boot_factory",
+   "confidence": "confirmed",
+   "notes": "literal at boot file 0x140c4; receives variable-write headers/chunks and is passed as write source at 0x14004"
+  },
+  {
+   "address": "0x20000d3d",
+   "name": "boot_serial_command_head_buffer",
+   "image": "boot_factory",
+   "size": "0x3",
+   "confidence": "confirmed",
+   "notes": "literal at boot file 0x14c30; the serial dispatcher copies three command-head bytes there"
+  },
+  {
+   "address": "0x20001844",
+   "name": "application_serial_write_staging_buffer",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "literal at application file 0xeb38; used by the application write handler and passed toward the logical-window writer"
+  },
+  {
+   "address": "0x2000bbd4",
+   "end_exclusive": "0x2000c3d4",
+   "name": "application_flash_page_staging_buffer",
+   "image": "application",
+   "size": "0x800",
+   "confidence": "confirmed",
+   "notes": "start/end literals at application file 0xdbd4/0xdbd8 in the logical-window flash writer"
+  },
+  {
+   "address": "0x200007f4",
+   "name": "boot_command_state_area",
+   "image": "boot_factory",
+   "confidence": "strong",
+   "notes": "boot register file: 256-byte array at 0x200007f4 indexed by the off field of the boot register table at flash 0x0801e5b4; write-engine status at +0x84."
+  },
+  {
+   "address": "0x20000000",
+   "end_exclusive": "0x200004e4",
+   "name": "boot_initialized_data_copy",
+   "image": "boot_factory",
+   "confidence": "strong"
+  },
+  {
+   "address": "0x200004e4",
+   "end_exclusive": "0x2000d26c",
+   "name": "boot_bss_extent_estimate",
+   "image": "boot_factory",
+   "confidence": "inferred"
+  },
+  {
+   "address": "0x2000179c",
+   "end_exclusive": "0x200018a0",
+   "name": "application_register_file",
+   "image": "application",
+   "size": "0x100",
+   "confidence": "confirmed",
+   "notes": "256-byte register-value array indexed by the off field of the register table at flash 0x08057738; status register 0xec at +0x90 (0x2000182c). Write engine 0x0802f608, read engines 0x0802e82c/0x0802f06e."
+  },
+  {
+   "address": "0x2000039c",
+   "name": "application_overlay_descriptor_table",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "40-byte records (stride 0x28) of overlay/mode descriptors, compile-time .data copied from flash 0x0805b30c (17 records). Decoded layout: +0 u32 pointer to NUL-terminated mode-name string in the packed blob at flash 0x08058824-0x080588d0; +4 populated/user flag; +5 u8 mode key; +6 u8 aux (values 0x32/0x34/0x38 seen, semantics open); +9/+0xd/+0x11/+0x15 four Thumb callback pointers (lifecycle handlers, roles not yet assigned); +0x19..+0x27 15-byte config tail, near-constant across records with small per-mode variations. Accessors: invoke-all 0x080475dc, indexed invoke 0x08047670, selector 0x08047698 (selected index at 0x20001478), find-by-key ~0x08047780."
+  },
+  {
+   "address": "0x20001478",
+   "name": "application_selected_overlay_index",
+   "image": "application",
+   "size": "0x1",
+   "confidence": "strong",
+   "notes": "byte selecting the active overlay descriptor record; written by selector 0x08047698."
+  },
+  {
+   "address": "0x2000c418",
+   "name": "application_imu_service_context_ptr",
+   "image": "application",
+   "size": "0x4",
+   "confidence": "confirmed",
+   "notes": "Written at 0x0803a5ca with 0x200017e8; read by refresh hook 0x0803a5d4 which tail-calls service fn 0x08039ae0 with the context as arg. Pointer-mediated dispatch, not a raw function pointer."
+  },
+  {
+   "address": "0x200017e8",
+   "name": "application_imu_service_context",
+   "image": "application",
+   "confidence": "strong",
+   "notes": "Context struct passed to IMU service function 0x08039ae0 via pointer cell 0x2000c418; sits inside the register-file region."
+  },
+  {
+   "address": "0x20001218",
+   "name": "application_usb_ep_callback_table_a",
+   "image": "application",
+   "confidence": "strong",
+   "notes": "RAM table of EP callback pointers read by USB dispatch at 0x08050a94; populated via runtime pointer (no static writer found). Now resolved: compile-time .data, flash initializer 0x0805c188 (per-EP handlers 0x0804d15d-0x0804d23d + stub 0x080508f1); runtime class-init may override."
+  },
+  {
+   "address": "0x20001238",
+   "name": "application_usb_ep_callback_table_b",
+   "image": "application",
+   "confidence": "strong",
+   "notes": "Second EP callback table read at 0x08050a62; sibling of 0x20001218. Now resolved: compile-time .data, flash initializer 0x0805c1a8."
+  },
+  {
+   "address": "0x200003dc",
+   "name": "boot_dispatch_table_a",
+   "image": "boot_factory",
+   "confidence": "strong",
+   "notes": "RAM callback table; blx load site 0x0801da54. Adjacent flag cell 0x200003d4 written at 0x0801569e/0x0801a5e6. Now resolved: compile-time .data, flash initializer 0x0801f67c (handlers 0x0801a301/0x0801a379/... + stub 0x0801d8b1)."
+  },
+  {
+   "address": "0x200003f8",
+   "name": "boot_dispatch_table_b",
+   "image": "boot_factory",
+   "confidence": "strong",
+   "notes": "RAM callback table; blx load site 0x0801da22. Now resolved: compile-time .data, flash initializer 0x0801f698."
+  },
+  {
+   "address": "0x2000fff8",
+   "name": "system_reset_sentinel",
+   "image": "both",
+   "size": "0x4",
+   "confidence": "confirmed",
+   "notes": "Top-of-SRAM (64KB) word surviving reset. DFU arm writes 0xdeadbeef (app site 0x0802fd4e; boot equivalent); startup check at app 0x0802d402 / boot equivalent branches to DFU path on match. The only proven cross-image RAM handoff channel. Confirmed: initial MSP value loaded from literal at Reset_Handler 0x0804d828."
+  },
+  {
+   "address": "0x200000d4",
+   "name": "shared_low_ram_state_block",
+   "image": "both",
+   "confidence": "strong",
+   "notes": "Both images access 0x200000d4-0x2000010c at runtime (app refs all >=0x0802cd66 main-loop/transport region; boot refs 0x080127d4-0x08019a5c). Same struct layout in both links \u2014 shared system-state/mailbox, but app touches it only at runtime so no proven boot->app value handoff; app reinitializes. Both images .data-initialize it (boot flash 0x0801f374+: cell d4=1, d8=0xffffffff) \u2014 same compiled struct, not a boot->app channel."
+  },
+  {
+   "address": "0x20000500",
+   "name": "boot_private_state",
+   "image": "boot_factory",
+   "confidence": "strong",
+   "notes": "Boot-only state cells 0x20000500-0x20000551 written at 0x080127c0-0x080128a0; application has zero references to 0x200004xx-0x200005xx."
+  },
+  {
+   "address": "0x20000000",
+   "end_exclusive": "0x20001328",
+   "name": "application_data_image",
+   "image": "application",
+   "size": "0x1328",
+   "confidence": "confirmed",
+   "notes": "C-startup .data copy in Reset_Handler 0x0804d832-0x0804d842: flash 0x0805af70 -> RAM 0x20000000, word loop while dst<0x20001328. Contains overlay descriptor table (RAM 0x2000039c <- flash 0x0805b30c), USB EP callback tables (0x20001218/0x20001238 <- flash 0x0805c188/0x0805c1a8), and all compile-time-initialized RAM structures."
+  },
+  {
+   "address": "0x20001328",
+   "end_exclusive": "0x2000fbbc",
+   "name": "application_bss",
+   "image": "application",
+   "size": "0xec94",
+   "confidence": "confirmed",
+   "notes": "Zero-fill loop 0x0804d84c-0x0804d856 clears 0x20001328-0x2000fbbc at every reset. Register file 0x2000179c sits inside this range (zero-initialized, not .data)."
+  },
+  {
+   "address": "0x2000fff8",
+   "name": "application_initial_sp_and_dfu_sentinel",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "Reset_Handler loads SP=0x2000fff8 (0x0804d828); same word is the DFU sentinel checked at 0x0802d402 before stack use \u2014 0xdeadbeef survives because the first stack write lands at 0x2000fff4."
+  },
+  {
+   "address": "0x20000000",
+   "end_exclusive": "0x200004e4",
+   "name": "boot_data_image",
+   "image": "boot_factory",
+   "size": "0x4e4",
+   "confidence": "confirmed",
+   "notes": "Boot C-startup .data copy in Reset_Handler 0x0801a7fe-0x0801a80e: flash 0x0801f2a0 -> RAM 0x20000000 until 0x200004e4. Contains boot dispatch tables 0x200003dc/0x200003f8 (flash 0x0801f67c/0x0801f698) and the shared low-RAM state block initializers."
+  },
+  {
+   "address": "0x200004e4",
+   "end_exclusive": "0x2000d26c",
+   "name": "boot_bss",
+   "image": "boot_factory",
+   "size": "0xce88",
+   "confidence": "confirmed",
+   "notes": "Boot .bss zero-fill 0x0801a818-0x0801a822: 0x200004e4-0x2000d26c. Boot register file 0x200007f4 inside this range."
+  },
+  {
+   "address": "0x20001714",
+   "size": "0x6c",
+   "image": "application",
+   "role": "scan state struct (108B; zeroed at ADC bring-up; 4 u16 baseline pages, DIM-stride)",
+   "confidence": "proven",
+   "name": "scan_state_struct_108b_zeroed_at_adc_bring_up_4_"
+  },
+  {
+   "address": "0x200016a8",
+   "image": "application",
+   "role": "u16 scan matrix output (4x oversampled deltas)",
+   "confidence": "proven",
+   "name": "u16_scan_matrix_output_4x_oversampled_deltas"
+  },
+  {
+   "address": "0x200015d4",
+   "image": "application",
+   "role": "u32 oversample accumulator (/4 -> 0x200016a8)",
+   "confidence": "proven",
+   "name": "u32_oversample_accumulator_4_0x200016a8"
+  },
+  {
+   "address": "0x2000178c",
+   "image": "application",
+   "role": "ptr to scan config struct (byte0=DIM, byte1=DIM2)",
+   "confidence": "proven",
+   "name": "ptr_to_scan_config_struct_byte0_dim_byte1_dim2"
+  },
+  {
+   "address": "0x20001788",
+   "image": "application",
+   "role": "scan mode byte (single/dual-group select)",
+   "confidence": "proven",
+   "name": "scan_mode_byte_single_dual_group_select"
+  },
+  {
+   "address": "0x20001350",
+   "image": "application",
+   "role": "TIM2 tick accumulator (+= rate word 0x20001354 each IRQ)",
+   "confidence": "proven",
+   "name": "tim2_tick_accumulator_rate_word_0x20001354_each_"
+  },
+  {
+   "address": "0x20001354",
+   "image": "application",
+   "role": "scan tick rate word (1e6/file[+0x1e]; default 8000)",
+   "confidence": "proven",
+   "name": "scan_tick_rate_word_1e6_file_0x1e_default_8000"
+  },
+  {
+   "address": "0x2000134d",
+   "image": "application",
+   "role": "scan gate flag (set by TIM2 IRQ 0x0802d3c8, consumed by 0x0802d270)",
+   "confidence": "proven",
+   "name": "scan_gate_flag_set_by_tim2_irq_0x0802d3c8_consum"
+  },
+  {
+   "address": "0x20001370",
+   "image": "application",
+   "role": "enable flag for unsolicited 03/09 26 00 status frame (producer 0x0802fe2c, gated with regs 0x20/0x22/0x23)",
+   "confidence": "proven",
+   "name": "async_frame_request_flag_consumed_by_transport_d"
+  },
+  {
+   "address": "0x20001371",
+   "image": "application",
+   "role": "state byte emitted in 03/09 26 00 status-frame payload",
+   "confidence": "proven",
+   "name": "rolling_scan_pass_counter_emitted_in_contact_fra"
+  },
+  {
+   "address": "0x20001374",
+   "image": "application",
+   "role": "frame deadline (TIM2.CNT-based, le32 in contact frames)",
+   "confidence": "proven",
+   "name": "frame_deadline_tim2_cnt_based_le32_in_contact_fr"
+  },
+  {
+   "address": "0x20001398",
+   "image": "application",
+   "role": "contact count for frame emission",
+   "confidence": "proven",
+   "name": "contact_count_for_frame_emission"
+  },
+  {
+   "address": "0x2000bb90",
+   "image": "application",
+   "role": "contact record pointer array base (*(0x2000bb90+idx*4))",
+   "confidence": "proven",
+   "name": "contact_record_pointer_array_base_0x2000bb90_idx"
+  },
+  {
+   "address": "0x2000b164",
+   "image": "application",
+   "role": "per-label stats records, 77-byte (0x4d) stride indexed by label (label*77); +0x3a u16 stat; populated by multi-pass region stats 0x0803258c",
+   "confidence": "proven",
+   "name": "per_label_stats_records_stride_77"
+  },
+  {
+   "address": "0x20000160",
+   "image": "application",
+   "role": "contact acceptance threshold (seeded from 0x20000120)",
+   "confidence": "proven",
+   "name": "contact_acceptance_threshold_seeded_from_0x20000"
+  },
+  {
+   "address": "0x20001210",
+   "image": "application",
+   "role": "scan mutex",
+   "confidence": "inferred",
+   "name": "scan_mutex"
+  },
+  {
+   "address": "0x2000cc18",
+   "image": "application",
+   "role": "runtime contact/key map (repacked from factory or uploaded .senselmap)",
+   "confidence": "proven",
+   "name": "runtime_contact_key_map_repacked_from_factory_or"
+  },
+  {
+   "address": "0x2000c5dc",
+   "image": "application",
+   "role": "USB-MIDI TX queue (cap 192, idx 0x200013e8) EP 0x84",
+   "confidence": "proven",
+   "name": "usb_midi_tx_queue_cap_192_idx_0x200013e8_ep_0x84"
+  },
+  {
+   "address": "0x2000c6fc",
+   "image": "application",
+   "role": "USB-HID report buffer EP3",
+   "confidence": "proven",
+   "name": "usb_hid_report_buffer_ep3"
+  },
+  {
+   "address": "0x200013d4",
+   "image": "application",
+   "role": "8-byte HID report staging",
+   "confidence": "proven",
+   "name": "8_byte_hid_report_staging"
+  },
+  {
+   "address": "0x2000c3dc",
+   "image": "application",
+   "role": "24-byte LED strip decay buffer",
+   "confidence": "proven",
+   "name": "24_byte_led_strip_decay_buffer"
+  },
+  {
+   "address": "0x200013c1",
+   "image": "application",
+   "role": "BLE-claim flag (mirrors HID, gates MIDI USB queue)",
+   "confidence": "proven",
+   "name": "ble_claim_flag_mirrors_hid_gates_midi_usb_queue"
+  },
+  {
+   "address": "0x20001544",
+   "image": "application",
+   "role": "event registration ring count; entries 0x2000f884",
+   "confidence": "proven",
+   "name": "event_registration_ring_count_entries_0x2000f884"
+  },
+  {
+   "address": "0x20000644",
+   "image": "application",
+   "role": "host-uploaded .senselmap RAM copy (CUSTOM mode source)",
+   "confidence": "proven",
+   "name": "host_uploaded_senselmap_ram_copy_custom_mode_sou"
+  },
+  {
+   "address": "0x20001480",
+   "image": "application",
+   "role": "custom map key count",
+   "confidence": "proven",
+   "name": "custom_map_key_count"
+  },
+  {
+   "address": "0x200002e8",
+   "image": "application",
+   "role": "SINGLE_WIDGET subtype selector byte",
+   "confidence": "proven",
+   "name": "single_widget_subtype_selector_byte"
+  },
+  {
+   "address": "0x2000b140",
+   "image": "application",
+   "role": "256-byte pixel->label LUT used by region-stats pass 0x0803258c",
+   "confidence": "proven",
+   "name": "pixel_to_label_lut_256b"
+  },
+  {
+   "address": "0x20000124",
+   "image": "application",
+   "role": "8-neighbor offset table for region-stats flood pass",
+   "confidence": "proven",
+   "name": "region_stats_8neighbor_offsets"
+  },
+  {
+   "address": "0x2000f038",
+   "image": "application",
+   "role": "calibration working copy: memcpy of 72-byte cali blob from flash 0x08020000",
+   "confidence": "proven",
+   "name": "calibration_working_copy_72b"
+  },
+  {
+   "address": "0x2000d64c",
+   "image": "application",
+   "role": "contact/force record array, 16-byte stride, iterated by force function 0x08043c70",
+   "confidence": "inferred",
+   "name": "contact_force_records_16b_stride"
+  },
+  {
+   "address": "0x20001438",
+   "image": "application",
+   "role": "timestamp snapshot latch, written by haptics-trigger 0x0804304c; compared by force fn 0x08043c70",
+   "confidence": "proven",
+   "name": "timestamp_snapshot_latch"
+  },
+  {
+   "address": "0x2000d978",
+   "image": "application",
+   "role": "16x 296-byte (0x128) per-channel scan/filter config slots; two f32 {~0.001,2.0} (ART/SINGLE_WIDGET/CUSTOM {0.0005,2.0}) broadcast from mode-descriptor tail +32..39 via 0x08046ce4; each slot init'd by EMA-smoother ctor 0x080475ac",
+   "confidence": "proven",
+   "name": "per_channel_scan_filter_configs_16x296b"
+  },
+  {
+   "address": "0x2000ebf8",
+   "image": "application",
+   "role": "per-channel offset accumulator, 16 x 12B {acc_x f32, acc_y f32, lerp weight f32}; read-modify-write by position solver 0x80466c0 (adaptive drift compensation)",
+   "confidence": "proven",
+   "name": "solver_offset_accumulators_16x12"
+  },
+  {
+   "address": "0x2000ecb8",
+   "image": "application",
+   "role": "per-channel dt-scaled EMA state, 16 x 20B {f32 pair +0/+4, last timestamp +16}; written by 0x8046a60 (filtered position as f32), consumed by adaptive EMA 0x8046518",
+   "confidence": "proven",
+   "name": "ema_state_table_16x20"
+  },
+  {
+   "address": "0x2000edf8",
+   "image": "application",
+   "role": "per-channel solver state records, 16 x 28B {6xf32 working params +0..+20, u32 last-solve tick +24}; read-modify-write by position solver 0x80466c0 each call (zero-init .bss, self-bootstrapping)",
+   "confidence": "proven",
+   "name": "solver_state_records_16x28"
+  },
+  {
+   "address": "0x2000efb8",
+   "image": "application",
+   "role": "aux table consumed by the reg-0x4c & 9 filter path in 0x8046a60",
+   "confidence": "inferred",
+   "name": "filter_aux_table_0x4c_bit9"
+  },
+  {
+   "address": "0x2000d970",
+   "image": "application",
+   "role": "position-filter param pair {deadzone 64.0f, gain 0.5f} re-armed by 0x8046a60 each call; sits just below the 0x2000d978 config bank",
+   "confidence": "proven",
+   "name": "position_filter_params_deadzone_gain"
+  },
+  {
+   "address": "0x20000390",
+   "image": "application",
+   "role": "position-normalization scalars (f32 x3 at +0/+4/+8 = 0x20000390/94/98), registered as blob tags 0x40-0x42; consumed by position solver 0x80466c0",
+   "confidence": "proven",
+   "name": "position_normalization_scalars_blob40_42"
+  },
+  {
+   "address": "0x20001470",
+   "image": "application",
+   "role": "adaptive-EMA coefficient globals: 0x20001470 = reg 0x35 x0.0002, 0x20001474 = reg 0x34 x0.002 (f32); dt-scaled alpha sources for 0x8046518",
+   "confidence": "proven",
+   "name": "adaptive_ema_coefficient_globals"
+  },
+  {
+   "address": "0x2000140b",
+   "image": "application",
+   "role": "shadow/latched copy of register 0xd3 (contact-pipeline gate flag); written by setter 0x803d918 from regfile +0x88",
+   "confidence": "proven",
+   "name": "reg_d3_shadow_gate_flag"
+  },
+  {
+   "address": "0x200013b4",
+   "image": "application",
+   "role": "widget/overlay-engine-active flag set by mode selector 0x08047698 via 0x08032380; read throughout contact pipeline 0x08032xxx-0x08037xxx",
+   "confidence": "proven",
+   "name": "widget_engine_active_flag"
+  },
+  {
+   "address": "0x20001484",
+   "image": "application",
+   "role": "Buchla last-widget index (cb2 0x080498f1)",
+   "confidence": "inferred",
+   "name": "buchla_last_widget_index"
+  },
+  {
+   "address": "0x10003d40",
+   "image": "application",
+   "role": "128-entry u16 cubic calibration LUT in CCM SRAM (DMA-invisible); built by 0x080479dc from cali blob f32 coeffs at +0x08/+0x0c/+0x10, gated by regfile+0x2a; readers 0x0804793a/dispatcher 0x080478e4",
+   "confidence": "proven",
+   "name": "calibration_cubic_lut_128xu16_ccm"
+  },
+  {
+   "address": "0x20001438",
+   "image": "application",
+   "role": "timestamp snapshot latch: 0x0804304c copies live scan timestamp 0x20001374 here; read by force fn 0x08043c70 for double-tap timing",
+   "confidence": "proven",
+   "name": "timestamp_snapshot_latch"
+  },
+  {
+   "address": "0x2000f080",
+   "image": "application",
+   "role": "type-4 subtype-8 multitouch slot table, 10 slots x 24B {id u32@0, state u8@4, x/y/pressure f32 @8/12/16, flag u8@20}; init -1 ids by 0x080482e0; consumed+released inside emitter 0x0804838c",
+   "confidence": "proven",
+   "name": "multitouch_slot_table_10x24"
+  },
+  {
+   "address": "0x2000f170",
+   "image": "application",
+   "role": "9-byte HID digitizer report staging buffer for EP 0x85 commits via 0x0803d8f4",
+   "confidence": "proven",
+   "name": "digitizer_report_staging_9b"
+  },
+  {
+   "address": "0x2000178c",
+   "image": "application",
+   "role": "pointer cell \u2192 active 12-byte scan-config record in flash 0x08057528+mode*12 (byte0=DIM,byte1=DIM2,byte6=rows,byte7=cols); written by 0x0802c0f4",
+   "confidence": "proven",
+   "name": "scan_config_ptr_cell"
+  },
+  {
+   "address": "0x08057528",
+   "image": "application",
+   "role": "3\u00d712B scan-config records: {DIM,DIM2,?,rows,cols,?,timing} \u2192 53\u00d793 / 27\u00d747 / 14\u00d724 per SCAN_DETAIL 0/1/2",
+   "confidence": "proven",
+   "name": "scan_config_table_3x12"
+  },
+  {
+   "address": "0x200038b8",
+   "image": "application",
+   "role": "pointer \u2192 column-major u16 pressure matrix image consumed by RLE encoder 0x08031ba4 (row stride 95 u16)",
+   "confidence": "proven",
+   "name": "pressure_matrix_image_ptr"
+  },
+  {
+   "address": "0x20008a98",
+   "image": "application",
+   "role": "pointer \u2192 per-pixel label byte buffer (row stride 95) consumed by labels RLE encoder 0x08031fa4",
+   "confidence": "proven",
+   "name": "label_buffer_ptr"
+  },
+  {
+   "address": "0x2000ba7c",
+   "image": "application",
+   "role": "pointer \u2192 label remap LUT (raw label 0..29 \u2192 wire ID, else 0xff) for labels RLE",
+   "confidence": "proven",
+   "name": "label_remap_lut_ptr"
+  },
+  {
+   "address": "0x200002f8",
+   "name": "device_settings_blob_9b_from_morph_slot",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "copied by 0x08038bdc from flash 0x08071c00+4; bytes[2,3]->0x20000278/9 XY-range, [4]->0x20000231, [5]->0x20000254+aftertouch reset, [6]hi-nibble->0x2000140a, [7]bitfield->0x200013dc/0x20000232, [8]->GPIOB pin13; bytes[0,1] unread"
+  },
+  {
+   "address": "0x20000231",
+   "name": "device_settings_byte4_global_config",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "written by 0x0803aa88 from settings byte[4]; also seeds cell+6 for overlay-cell subtype 0x11 via commit fn 0x080411b0"
+  },
+  {
+   "address": "0x20000254",
+   "name": "device_settings_byte5_global_and_aftertouch_gate",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "written by 0x0803ab5c from settings byte[5]; write also zeroes aftertouch accumulator 0x200013e4+count 0x200013f4; seeds cell+6 for subtype 0x12"
+  },
+  {
+   "address": "0x2000140a",
+   "name": "device_settings_byte6_hinibble_mode_selector",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "0-15 selector written by 0x0803d078 from settings byte[6] high nibble only"
+  },
+  {
+   "address": "0x200013dc",
+   "name": "device_settings_byte7_curve_index",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "bit4-gated low-nibble index into f32 table 0x20000234 via getter 0x0803ab10; bit5->flag 0x20000232 via 0x0803ab44"
+  },
+  {
+   "address": "0x20000234",
+   "name": "f32_curve_table_indexed_by_settings_byte7",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "f32 entries read via getter 0x0803ab10 with index from 0x200013dc"
+  },
+  {
+   "address": "0x2000138c",
+   "name": "frame_checksum_accumulator_u8",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "additive checksum; emit helpers 0x080313fc/0x08031350 add payload bytes while flag 0x2000137f && gate 0x200000e5; 0x080312ac appends single byte to TX ring; 0xBE/0xEF placeholders excluded"
+  },
+  {
+   "address": "0x2000137f",
+   "name": "checksum_enabled_flag",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "set by 0x08031290 with accumulator init; cleared by 0x080312ac after emit"
+  },
+  {
+   "address": "0x200000e5",
+   "name": "checksum_gate_byte",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "ANDed with 0x2000137f to gate checksum accumulation"
+  },
+  {
+   "address": "0x2000c69c",
+   "name": "usb_midi_sysex_strip_buffer",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "EP0x84 OUT completion 0x0803c688 strips CIN bytes here then scans F0; handles Identity Request + vendor subs 0x02/0x40-0x57/0x70"
+  },
+  {
+   "address": "0x2000323c",
+   "name": "sysex_tunnel_ring_144b",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "7-bit-packed bulk tunnel dest (with 0x2000335c); source for device->host dump 0x0803c888 reads 0x2000c41c len<=63"
+  },
+  {
+   "address": "0x20001408",
+   "image": "application",
+   "role": "flag/state byte block: +0x00 u16 frame counter (mod-N at 0x803d084), +0x02 setter target, +0x03 reg-0xd3 shadow (0x803d918), +0x05 setter, +0x08 getter, +0x0c u16 store; widget engine adds +0x20 u32 state (0x20001428), +0x24 byte (0x2000142c), +0x28 u32 (0x20001430), +0x2c/+0x30 bytes (0x2000142d/0x20001434)",
+   "confidence": "proven",
+   "name": "flag_state_byte_block_0x20001408"
+  },
+  {
+   "address": "0x2000cc18",
+   "image": "application",
+   "role": "custom-overlay widget grid in RAM: 34 columns x 10B records, 2D index col+row*34; scanned by widget engine 0x80498f0",
+   "confidence": "proven",
+   "name": "overlay_widget_grid_ram_34col"
+  },
+  {
+   "address": "0x08057058",
+   "image": "application",
+   "role": "flash const hit-test element table: 34 x 28B records; scanned by 0x8049890 with f32 position args via 0x8040694",
+   "confidence": "proven",
+   "name": "hit_test_element_table_34x28_flash"
+  }
+ ],
+ "peripheral_landmarks": [
+  {
+   "address": "0x40021000",
+   "name": "RCC",
+   "confidence": "strong"
+  },
+  {
+   "address": "0x40022000",
+   "name": "FLASH_INTERFACE",
+   "confidence": "strong"
+  },
+  {
+   "address": "0x40023000",
+   "name": "CRC",
+   "confidence": "strong"
+  },
+  {
+   "address": "0x50000000",
+   "name": "USB_OTG_FS",
+   "confidence": "strong"
+  },
+  {
+   "address": "0x50040000",
+   "name": "ADC",
+   "confidence": "unknown",
+   "note": "negative evidence: no references found in either image"
+  },
+  {
+   "address": "0x50060000",
+   "name": "HARDWARE_CRYPTO_RANGE",
+   "confidence": "unknown",
+   "note": "negative evidence: no references found; hardware crypto absent or unused"
+  },
+  {
+   "address": "0x40005c40",
+   "name": "UNKNOWN_SENSOR_CLUSTER_A0",
+   "confidence": "unknown",
+   "note": "heavily referenced but beyond canonical I2C3 register offsets; could be sensor-interface state, shared literals, or another undocumented structure \u2014 not proven MMIO"
+  },
+  {
+   "address": "0x40005c44",
+   "name": "UNKNOWN_SENSOR_CLUSTER_A1",
+   "confidence": "unknown",
+   "note": "heavily referenced but beyond canonical I2C3 register offsets; could be sensor-interface state, shared literals, or another undocumented structure \u2014 not proven MMIO"
+  },
+  {
+   "address": "0x40005c50",
+   "name": "UNKNOWN_SENSOR_CLUSTER_A2",
+   "confidence": "unknown",
+   "note": "heavily referenced but beyond canonical I2C3 register offsets; could be sensor-interface state, shared literals, or another undocumented structure \u2014 not proven MMIO"
+  },
+  {
+   "address": "0x40240000",
+   "name": "UNKNOWN_SENSOR_CLUSTER_B",
+   "confidence": "unknown",
+   "note": "historical/manual candidate only; no rows in the phase-1 generated peripheral/xref database, so provenance is unresolved"
+  },
+  {
+   "address": "0x40021000",
+   "name": "rcc",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "Clock init function 0x0804f998-0x0804fd00: writes RCC regs +0x00..+0x38 (CR/CFGR/CIR/reset regs/peripheral clock enables) with conditional values (HSE vs HSI branches). Also called from UART baud helper 0x0804ff92."
+  },
+  {
+   "address": "0x40020000",
+   "name": "dma1_dma2",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "DMA init ~0x080503e0 (literal loads of both bases); stream-register accesses at file 0x530c/0x53ae (DMA2+0x41c) and 0x531a/0x53bc (DMA2+0x444) \u2014 two active DMA2 streams."
+  },
+  {
+   "address": "0x40013800",
+   "name": "uart_cluster",
+   "image": "application",
+   "confidence": "confirmed",
+   "notes": "USART1/USART2/USART3/UART4 bases all literal-loaded in one baud-rate helper at 0x0804ff96-0x0804ffbc (writes BRR at +0xc). Four UARTs share one driver family; per-UART roles (incl. BLE candidate) not yet assigned \u2014 no AT/HCI evidence found in recovered code."
+  },
+  {
+   "address": "0x40005c00",
+   "name": "usb_dev_fs",
+   "image": "both",
+   "confidence": "confirmed",
+   "notes": "STM32F3 USB device FS peripheral (F1-compatible map): EP0R-EP7R endpoint regs at +0x00-0x1c (accessed as base+ep*4), CNTR/ISTR/FNR/DADDR/BTABLE at +0x40-0x50. BTABLE (+0x50) is read by PMA accessors. Phase-8 caller analysis: EP-indexed RMW helpers at 0x08050ba8+ (masks 0x8fbf/0xbf8f/0xe0f/0xf0f, always sets 0x8000|0x80) called from app-level drivers."
+  },
+  {
+   "address": "0x40006000",
+   "name": "usb_pma",
+   "image": "both",
+   "confidence": "confirmed",
+   "notes": "USB packet memory area. 16-bit accessors at 0x08050c70-0x08050d2a compose addresses as 0x40006000-0x40006006 + index*8 + f(*0x40005c50=BTABLE): field offsets +2/+4/+6 per 8-byte buffer slot; +6 write applies a nonlinear code transform (inputs <=0x3e -> <<10, else bit-manipulated reciprocal-ish) and +6 read masks to low 10 bits. Consistent with buffer-descriptor-driven PMA payload access; exact BTABLE composition detail open."
+  },
+  {
+   "address": "0x40007800",
+   "name": "i2c3",
+   "image": "both",
+   "confidence": "confirmed",
+   "notes": "Correction: I2C3 base is 0x40007800 on STM32F3 (not 0x40005c00 \u2014 that slot is USB). Zero captured references in both images; the earlier 'I2C3_OR_SENSOR_CLUSTER' label in peripheral-access-report.md referred to the USB block and is superseded. Hall/button I2C likely on I2C1 (0x40005400, boot refs) or I2C2 (0x40005800)."
+  },
+  {
+   "address": "0x40005c50",
+   "image": "application",
+   "role": "channel-descriptor table pointer cell (peripheral space); 8B entries with u16 len@+0x6002/status@+0x6004; backing store for channel-muxed writes 0x8050d60 (contact-event emitter uses channel 5)",
+   "confidence": "inferred",
+   "name": "channel_descriptor_table_cell"
+  }
+ ],
+ "extraction_caveats": [
+  "Original full-dump file offsets [0x6ff80,0x70000) are ff-filled due to the wrapping-read boundary zone; neighbors are unwritten flash, so content loss is considered virtually impossible.",
+  "Empty flash above 0x08060000 can read as 00 or ff depending on session; both are treated as unwritten.",
+  "Code cave confirmed 2026-11-29: 0x0805c2a0-0x0806fff0 is all-0xff in fullflash.bin (~79 KiB free for patched-in code); 0x0806fff0-0x08070000 is the known-unreadable boundary zone.",
+  "Logical window sizes come from boot-image disassembly and may exceed observed physical extraction extent.",
+  "Vector-like patterns inside image bodies are not additional vector tables unless independently validated; the canonical primary vector tables are at the two image bases."
+ ]
+}
