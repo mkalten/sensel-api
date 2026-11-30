@@ -116,5 +116,9 @@ int main(int argc, char **argv)
 			}
 		}
 	}
+	//Stop scanning, free the frame data and close the device
+	senselStopScanning(handle);
+	senselFreeFrameData(handle, frame);
+	senselClose(handle);
 	return 0;
 }
