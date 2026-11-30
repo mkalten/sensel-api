@@ -49,18 +49,90 @@ CONTACT_MOVE    = 2
 CONTACT_END     = 3
 
 platform_name = platform.system()
+
+import os
+
+def _load_first(candidates, loader, required=True):
+    override = os.environ.get("SENSEL_LIBRARY") or os.environ.get("SENSEL_LIB")
+    if override:
+        candidates = [override] + candidates
+    for path in candidates:
+        try:
+            return loader(path)
+        except OSError:
+            continue
+    if required:
+        raise OSError("libsensel not found; searched: " + ", ".join(candidates))
+    return None
+
 if platform_name == "Windows":
     python_is_x64 = sys.maxsize > 2**32
-    if python_is_x64:
-        sensel_lib_decompress = windll.LoadLibrary("C:\\Program Files\\Sensel\\SenselLib\\x64\\LibSenselDecompress.dll")
-        sensel_lib = windll.LoadLibrary("C:\\Program Files\\Sensel\\SenselLib\\x64\\LibSensel.dll")
-    else:
-        sensel_lib_decompress = windll.LoadLibrary("C:\\Program Files\\Sensel\\SenselLib\\x86\\LibSenselDecompress.dll")
-        sensel_lib = windll.LoadLibrary("C:\\Program Files\\Sensel\\SenselLib\\x86\\LibSensel.dll")
+    arch = "x64" if python_is_x64 else "x86"
+    base = "C:\\Program Files\\Sensel\\SenselLib\\" + arch
+    sensel_lib_decompress = _load_first(
+        [base + "\\LibSenselDecompress.dll"], windll.LoadLibrary, required=False)
+    sensel_lib = _load_first([base + "\\LibSensel.dll"], windll.LoadLibrary)
 elif platform_name == "Darwin":
-    sensel_lib = cdll.LoadLibrary("/usr/local/lib/libSensel.dylib")
+    # libSensel.dylib links the decompressor itself; no separate preload needed.
+    sensel_lib = _load_first([
+        "/usr/local/lib/libSensel.dylib",
+        "/opt/homebrew/lib/libSensel.dylib",
+        "libSensel.dylib",
+    ], cdll.LoadLibrary)
 else:
-    sensel_lib = cdll.LoadLibrary("/usr/lib/libsensel.so")
+    sensel_lib_decompress = _load_first([
+        "/usr/local/lib/libSenselDecompress.so",
+        "/usr/lib/libSenselDecompress.so",
+    ], cdll.LoadLibrary, required=False)
+    sensel_lib = _load_first([
+        "/usr/local/lib/libsensel.so",
+        "/usr/lib/libsensel.so",
+        "libsensel.so",
+    ], cdll.LoadLibrary)
+
+# Exact signatures: ctypes otherwise truncates pointer-sized values and
+# guesses argument conversions. Status returns are ints everywhere.
+def _sig(name, restype, argtypes):
+    fn = getattr(sensel_lib, name)
+    fn.restype = restype
+    fn.argtypes = argtypes
+    return fn
+
+_senselOpen               = _sig("senselOpen", c_int, [POINTER(c_void_p)])
+_senselOpenDeviceByID     = _sig("senselOpenDeviceByID", c_int, [POINTER(c_void_p), c_ubyte])
+_senselGetDeviceList      = _sig("senselGetDeviceList", c_int, [c_void_p])
+_senselClose              = _sig("senselClose", c_int, [c_void_p])
+_senselSoftReset          = _sig("senselSoftReset", c_int, [c_void_p])
+_senselGetSensorInfo      = _sig("senselGetSensorInfo", c_int, [c_void_p, c_void_p])
+_senselAllocateFrameData  = _sig("senselAllocateFrameData", c_int, [c_void_p, c_void_p])
+_senselFreeFrameData      = _sig("senselFreeFrameData", c_int, [c_void_p, c_void_p])
+_senselSetScanDetail      = _sig("senselSetScanDetail", c_int, [c_void_p, c_int])
+_senselGetScanDetail      = _sig("senselGetScanDetail", c_int, [c_void_p, c_void_p])
+_senselGetSupportedFrameContent = _sig("senselGetSupportedFrameContent", c_int, [c_void_p, c_void_p])
+_senselSetFrameContent    = _sig("senselSetFrameContent", c_int, [c_void_p, c_ubyte])
+_senselGetFrameContent    = _sig("senselGetFrameContent", c_int, [c_void_p, c_void_p])
+_senselStartScanning      = _sig("senselStartScanning", c_int, [c_void_p])
+_senselStopScanning       = _sig("senselStopScanning", c_int, [c_void_p])
+_senselReadSensor         = _sig("senselReadSensor", c_int, [c_void_p])
+_senselGetNumAvailableFrames = _sig("senselGetNumAvailableFrames", c_int, [c_void_p, c_void_p])
+_senselGetFrame           = _sig("senselGetFrame", c_int, [c_void_p, c_void_p])
+_senselSetLEDBrightness   = _sig("senselSetLEDBrightness", c_int, [c_void_p, c_ubyte, c_ushort])
+_senselSetContactsMask    = _sig("senselSetContactsMask", c_int, [c_void_p, c_ubyte])
+_senselGetContactsMask    = _sig("senselGetContactsMask", c_int, [c_void_p, c_void_p])
+_senselReadReg            = _sig("senselReadReg", c_int, [c_void_p, c_ubyte, c_ubyte, c_void_p])
+_senselWriteReg           = _sig("senselWriteReg", c_int, [c_void_p, c_ubyte, c_ubyte, c_void_p])
+_senselReadRegVS          = _sig("senselReadRegVS", c_int, [c_void_p, c_ubyte, c_ubyte, c_void_p, c_void_p])
+_senselWriteRegVS         = _sig("senselWriteRegVS", c_int, [c_void_p, c_ubyte, c_ubyte, c_void_p, c_void_p])
+_senselGetBatteryStatus   = _sig("senselGetBatteryStatus", c_int, [c_void_p, c_void_p])
+_senselGetBatteryPercentage = _sig("senselGetBatteryPercentage", c_int, [c_void_p, c_void_p])
+_senselSetBaselineEnabled = _sig("senselSetBaselineEnabled", c_int, [c_void_p, c_ubyte])
+_senselGetBaselineEnabled = _sig("senselGetBaselineEnabled", c_int, [c_void_p, c_void_p])
+_senselSetBaselineIncreaseRate = _sig("senselSetBaselineIncreaseRate", c_int, [c_void_p, c_ushort])
+_senselGetBaselineIncreaseRate = _sig("senselGetBaselineIncreaseRate", c_int, [c_void_p, c_void_p])
+_senselSetBaselineDecreaseRate = _sig("senselSetBaselineDecreaseRate", c_int, [c_void_p, c_ushort])
+_senselGetBaselineDecreaseRate = _sig("senselGetBaselineDecreaseRate", c_int, [c_void_p, c_void_p])
+_senselSetSerialBlockEnabled = _sig("senselSetSerialBlockEnabled", c_int, [c_void_p, c_ubyte])
+_senselGetSerialBlockEnabled = _sig("senselGetSerialBlockEnabled", c_int, [c_void_p, c_void_p])
 
 class SenselSensorInfo(Structure):
     _fields_ = [("max_contacts", c_ubyte), 
@@ -117,124 +189,170 @@ class SenselDeviceList(Structure):
 
 def open():
     handle = c_void_p(0)
-    error = sensel_lib.senselOpen(POINTER(handle))
+    error = _senselOpen(byref(handle))
     return (error, handle)
 
 def getDeviceList():
     device_list = SenselDeviceList(0)
     for i in range(SENSEL_MAX_DEVICES):
         device_list.devices[i] = SenselDeviceID(0)
-    error = sensel_lib.senselGetDeviceList(byref(device_list))
+    error = _senselGetDeviceList(byref(device_list))
     return (error, device_list)
 
 def openDeviceByID(idx):
     c_idx = c_ubyte(idx)
     handle = c_void_p(0)
-    error = sensel_lib.senselOpenDeviceByID(byref(handle), c_idx)
+    error = _senselOpenDeviceByID(byref(handle), c_idx)
     return (error, handle)
 
 def close(handle):
-    error = sensel_lib.senselClose(handle)
+    error = _senselClose(handle)
     return error
     
 def softReset(handle):
-    error = sensel_lib.senselSoftReset(handle)
+    error = _senselSoftReset(handle)
     return error
 
 def getSensorInfo(handle):
     info = SenselSensorInfo(0,0,0,0,0)
-    error = sensel_lib.senselGetSensorInfo(handle, byref(info))
+    error = _senselGetSensorInfo(handle, byref(info))
     return (error, info)
 
 def allocateFrameData(handle):
     frame_pointer = POINTER(SenselFrameData)()
-    error = sensel_lib.senselAllocateFrameData(handle, byref(frame_pointer))
+    error = _senselAllocateFrameData(handle, byref(frame_pointer))
     return (error, frame_pointer.contents)
 
 def freeFrameData(handle, frame):
-    error = sensel_lib.senselFreeFrameData(handle, byref(frame))
+    error = _senselFreeFrameData(handle, byref(frame))
     return error
 
 def setScanDetail(handle, detail):
     c_detail = c_int(detail)
-    error = sensel_lib.senselSetScanDetail(handle, c_detail)
+    error = _senselSetScanDetail(handle, c_detail)
     return error
 
 def getScanDetail(handle):
     detail = c_int(0)
-    error = sensel_lib.senselGetScanDetail(handle, byref(detail))
+    error = _senselGetScanDetail(handle, byref(detail))
     return (error, detail.value)
 
 def getSupportedFrameContent(handle):
     content = c_ubyte(0)
-    error = sensel_lib.senselGetSupportedFrameContent(handle, byref(content))
+    error = _senselGetSupportedFrameContent(handle, byref(content))
     return (error, content.value)
 
 def setFrameContent(handle, content):
     c_content = c_ubyte(content)
-    error = sensel_lib.senselSetFrameContent(handle, c_content)
+    error = _senselSetFrameContent(handle, c_content)
     return error
 
 def getFrameContent(handle):
     content = c_ubyte(0)
-    error = sensel_lib.senselGetFrameContent(handle, byref(content))
+    error = _senselGetFrameContent(handle, byref(content))
     return (error, content.value)
 
 def startScanning(handle):
-    error = sensel_lib.senselStartScanning(handle)
+    error = _senselStartScanning(handle)
     return error
 
 def stopScanning(handle):
-    error = sensel_lib.senselStopScanning(handle)
+    error = _senselStopScanning(handle)
     return error
 
 def readSensor(handle):
-    error = sensel_lib.senselReadSensor(handle)
+    error = _senselReadSensor(handle)
     return error
 
 def getNumAvailableFrames(handle):
     num_frames = c_int(0)
-    error = sensel_lib.senselGetNumAvailableFrames(handle, byref(num_frames))
+    error = _senselGetNumAvailableFrames(handle, byref(num_frames))
     return (error, num_frames.value)
 
 def getFrame(handle, frame):
-    error = sensel_lib.senselGetFrame(handle, byref(frame))
+    error = _senselGetFrame(handle, byref(frame))
     return error
 
 def setLEDBrightness(handle, led_id, brightness):
     c_led_id = c_ubyte(led_id)
     c_brightness = c_ushort(brightness)
-    error = sensel_lib.senselSetLEDBrightness(handle, c_led_id, c_brightness)
+    error = _senselSetLEDBrightness(handle, c_led_id, c_brightness)
     return error;
 
 def setContactsMask(handle, mask):
     c_mask = c_ubyte(mask)
-    error = sensel_lib.senselSetContactsMask(handle, c_mask)
+    error = _senselSetContactsMask(handle, c_mask)
     return error
 
-def getFrameContent(handle):
+def getContactsMask(handle):
     mask = c_ubyte(0)
-    error = sensel_lib.senselGetContactsMask(handle, byref(mask))
-    return (error, content.value)
+    error = _senselGetContactsMask(handle, byref(mask))
+    return (error, mask.value)
 
 def readReg(handle, reg, size):
     buf = (c_byte * size)()
-    error = sensel_lib.senselReadReg(handle, c_ubyte(reg), c_ubyte(size), buf)
+    error = _senselReadReg(handle, c_ubyte(reg), c_ubyte(size), buf)
     return (error, buf)
 
 def writeReg(handle, reg, size, data):
     buf = (c_ubyte * size)(*data)
-    error = sensel_lib.senselWriteReg(handle, c_ubyte(reg), c_ubyte(size), buf)
+    error = _senselWriteReg(handle, c_ubyte(reg), c_ubyte(size), buf)
     return error
 
 def readRegVS(handle, reg, size):
     buf = (c_byte * size)()
     read_size = c_int(0)
-    error = sensel_lib.senselReadRegVS(handle, c_ubyte(reg), c_ubyte(size), buf, byref(read_size))
+    error = _senselReadRegVS(handle, c_ubyte(reg), c_ubyte(size), buf, byref(read_size))
     return (error, buf, read_size)
 
 def writeRegVS(handle, reg, size, data):
     buf = (c_byte * size)(*data)
     write_size = c_int(0)
-    error = sensel_lib.senselReadRegVS(handle, c_ubyte(reg), c_ubyte(size), buf, byref(write_size))
+    error = _senselWriteRegVS(handle, c_ubyte(reg), c_ubyte(size), buf, byref(write_size))
     return (error, write_size)
+
+def getBatteryStatus(handle):
+    status = c_ubyte(0)
+    error = _senselGetBatteryStatus(handle, byref(status))
+    return (error, status.value)
+
+def getBatteryPercentage(handle):
+    pct = c_ubyte(0)
+    error = _senselGetBatteryPercentage(handle, byref(pct))
+    return (error, pct.value)
+
+def setBaselineEnabled(handle, val):
+    error = _senselSetBaselineEnabled(handle, c_ubyte(1 if val else 0))
+    return error
+
+def getBaselineEnabled(handle):
+    val = c_ubyte(0)
+    error = _senselGetBaselineEnabled(handle, byref(val))
+    return (error, val.value)
+
+def setBaselineIncreaseRate(handle, rate):
+    error = _senselSetBaselineIncreaseRate(handle, c_ushort(rate))
+    return error
+
+def getBaselineIncreaseRate(handle):
+    rate = c_ushort(0)
+    error = _senselGetBaselineIncreaseRate(handle, byref(rate))
+    return (error, rate.value)
+
+def setBaselineDecreaseRate(handle, rate):
+    error = _senselSetBaselineDecreaseRate(handle, c_ushort(rate))
+    return error
+
+def getBaselineDecreaseRate(handle):
+    rate = c_ushort(0)
+    error = _senselGetBaselineDecreaseRate(handle, byref(rate))
+    return (error, rate.value)
+
+def setSerialBlockEnabled(handle, val):
+    error = _senselSetSerialBlockEnabled(handle, c_ubyte(1 if val else 0))
+    return error
+
+def getSerialBlockEnabled(handle):
+    val = c_ubyte(0)
+    error = _senselGetSerialBlockEnabled(handle, byref(val))
+    return (error, val.value)
