@@ -56,6 +56,14 @@ SenselStatus _senselWriteReg(SENSEL_HANDLE handle, SenselSerialHandle *serial,
                              unsigned char reg, unsigned char size, unsigned char *buf);
 SenselStatus _senselReadRegVS(SENSEL_HANDLE handle, SenselSerialHandle *serial,
                               unsigned char reg, unsigned int buf_size, unsigned char *buf, unsigned int *read_size);
+SenselStatus _senselReadRegVSChunk(SENSEL_HANDLE handle, SenselSerialHandle *serial,
+                                   unsigned char reg, unsigned int offset, int initial,
+                                   unsigned char *buf, unsigned int buf_size,
+                                   unsigned int *chunk_len, unsigned int *flags);
+SenselStatus _senselReadRegVSStream(SENSEL_HANDLE handle, SenselSerialHandle *serial,
+                                    unsigned char reg, unsigned int expected_len,
+                                    unsigned char *buf, unsigned int buf_size,
+                                    unsigned int *got_len);
 SenselStatus _senselWriteRegVS(SENSEL_HANDLE handle, SenselSerialHandle *serial,
                                unsigned char reg, unsigned int size, unsigned char *buf, unsigned int *write_size);
 
