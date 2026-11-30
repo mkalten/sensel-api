@@ -75,5 +75,7 @@ int main(int argc, char **argv)
 
   getchar();
 
+	//Close the device
+	senselClose(handle);
 	return 0;
 }
