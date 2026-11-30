@@ -85,8 +85,6 @@
 				TargetAttributes = {
 					18E2C9771E9DA29E009F094B = {
 						CreatedOnToolsVersion = 8.3.1;
-						DevelopmentTeam = Q3CDE494RG;
-						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -205,13 +203,13 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.12;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
+				ONLY_ACTIVE_ARCH = YES;
 			};
 			name = Release;
 		};
 		18E2C9801E9DA29E009F094B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				DEVELOPMENT_TEAM = Q3CDE494RG;
 				HEADER_SEARCH_PATHS = /usr/local/include;
 				LIBRARY_SEARCH_PATHS = /usr/local/lib;
 				OTHER_LDFLAGS = "-lsensel";
@@ -222,7 +220,6 @@
 		18E2C9811E9DA29E009F094B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				DEVELOPMENT_TEAM = Q3CDE494RG;
 				HEADER_SEARCH_PATHS = /usr/local/include;
 				LIBRARY_SEARCH_PATHS = /usr/local/lib;
 				OTHER_LDFLAGS = "-lsensel";

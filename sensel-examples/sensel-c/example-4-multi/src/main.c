@@ -120,5 +120,11 @@ int main(int argc, char **argv)
 			}
 		}
 	}
+	//Stop scanning, free the frame data and close the devices
+	for (int i = 0; i < list.num_devices; i++) {
+		senselStopScanning(handle[i]);
+		senselFreeFrameData(handle[i], frame[i]);
+		senselClose(handle[i]);
+	}
 	return 0;
 }
